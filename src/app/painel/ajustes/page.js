@@ -1,0 +1,54 @@
+import { cookies } from 'next/headers';
+import { q } from '@/server/db';
+import { ctx } from '@/server/perfil';
+import { hhmm, DOW_SHORT } from '@/lib/format';
+import { saveProfile, disconnectMp } from '@/server/painel';
+import { setTheme } from '@/server/gestao';
+
+export const dynamic = 'force-dynamic';
+
+const MSG = {
+  ok: ['status', 'Ajustes salvos.'], dados: ['alert', 'Confira os campos: nome, endereço da página (letras, números e hífen), horários e pelo menos um dia.'],
+  slug: ['alert', 'Este endereço já está em uso. Escolha outro.'], 'mp-ok': ['status', 'Mercado Pago conectado. Os sinais cairão direto na sua conta.'],
+  'mp-erro': ['alert', 'Não foi possível conectar o Mercado Pago. Tente de novo.'], 'mp-config': ['alert', 'Conexão ainda não configurada no servidor (MP_CLIENT_ID e MP_CLIENT_SECRET).'],
+  tema: ['status', 'Visual alterado.'], 'mp-desconectado': ['status', 'Mercado Pago desconectado. Sua página não aceita reservas até conectar de novo.'],
+};
+
+export default async function Page({ searchParams }) {
+  const { m } = await searchParams;
+  const { u, p } = await ctx();
+  const [mp] = await q('select connected_at from mp_accounts where user_id=$1', [u.id]);
+  const theme = (await cookies()).get('tema')?.value ?? 'executivo';
+  const link = `${process.env.APP_URL ?? ''}/p/${p.slug}`, msg = MSG[m];
+  return <>
+    <h1>Ajustes</h1>
+    {msg && <p role={msg[0]}>{msg[1]}</p>}
+    <div className="card"><p className="ct">Link para seus clientes</p>
+      <p className="link">{link}</p><p className="mu" style={{ margin: 0 }}>Coloque no Instagram e no WhatsApp. O cliente escolhe o serviço, o horário e paga o sinal.</p></div>
+    <div className="card"><p className="ct">Mercado Pago</p>
+      {mp ? <><p><span className="pill">✅ Conectado</span></p><p className="mu">O sinal de cada reserva cai direto na sua conta. A tarifa do Mercado Pago é descontada do que você recebe.</p>
+        <form action={disconnectMp}><button className="sec">Desconectar</button></form></>
+        : <><p><span className="pill w">Não conectado</span></p><p className="mu">Sem a conexão, sua página não aceita reservas. Você autoriza uma vez e pronto.</p>
+          <a className="btn" href="/api/mp/conectar">Conectar Mercado Pago</a></>}
+    </div>
+    <form action={saveProfile}><div className="card"><p className="ct">Sua página</p>
+      <label>Nome do negócio<input name="business" required maxLength={60} defaultValue={p.business} /></label>
+      <label>Endereço da página (/p/…)<input name="slug" required minLength={3} maxLength={40} defaultValue={p.slug} autoCapitalize="none" /></label>
+      <label>Telefone<input name="phone" maxLength={20} defaultValue={p.phone} inputMode="tel" /></label>
+      <label>Endereço do atendimento<input name="address" maxLength={120} defaultValue={p.address} /></label></div>
+    <div className="card"><p className="ct">Horários</p>
+      <div className="g2"><label>Abre<input name="open" type="time" required defaultValue={hhmm(p.open_min)} /></label>
+        <label>Fecha<input name="close" type="time" required defaultValue={hhmm(p.close_min === 1440 ? 1439 : p.close_min)} /></label></div>
+      <p className="mu">Dias de atendimento</p>
+      <div className="days">{DOW_SHORT.map((d, i) => <label key={d}><input type="checkbox" name="days" value={i} defaultChecked={p.days.map(Number).includes(i)} />{d}</label>)}</div>
+      <label>Intervalo entre horários<select name="step" defaultValue={p.step_min}><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">60 minutos</option></select></label></div>
+    <div className="card"><p className="ct">Sinal e atraso</p>
+      <label>Sinal (% do total)<input name="pct" type="number" min="10" max="100" required defaultValue={p.deposit_pct} /></label>
+      <label>Tolerância de atraso do cliente (min)<input name="tol" type="number" min="0" max="60" required defaultValue={p.tolerance_min} /></label>
+      <p className="mu">Passada a tolerância, você pode marcar “Faltou” e o sinal fica com você.</p>
+      <label>Dia cheio na agenda (atendimentos)<input name="full" type="number" min="1" max="20" required defaultValue={p.full_day} /></label></div>
+    <button>Salvar ajustes</button></form>
+    <form action={setTheme} className="card" style={{ marginTop: 12 }}><p className="ct">Visual</p>
+      <label>Tema<select name="theme" defaultValue={theme}><option value="executivo">Executivo (claro)</option><option value="noturno">Noturno (escuro)</option><option value="facil">Fácil de ler (letra maior)</option></select></label><button className="sec">Aplicar</button></form>
+  </>;
+}

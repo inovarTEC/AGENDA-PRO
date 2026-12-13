@@ -1,0 +1,34 @@
+# Agenda Pro (Next.js + banco da Netlify + Brevo + Mercado Pago)
+
+**Etapa 1:** cadastro com confirmação de e-mail (Brevo), página pública `/p/seu-nome`, reserva com sinal pelo Mercado Pago (cada profissional conecta a própria conta), horário preso por 30 minutos e confirmação automática pelo webhook.
+**Etapa 2:** gestão (Início, Agenda em Lista/Semana/Mês, atendimentos, Clientes, Resultado, Checklists, Backup).
+**Etapa 3:** teste grátis de 7 dias, plano grátis com limites, assinatura mensal e anual, modelos de serviços por profissão, Termos de uso e Política de privacidade, excluir conta e registro de erros.
+
+## Passo a passo
+
+1. **Brevo:** valide o e-mail remetente (Senders) e crie uma chave de API.
+2. **Mercado Pago Developers:** crie uma aplicação (Checkout Pro). Em *Credenciais*, copie o Client ID, o Client Secret e o **Access Token de produção da sua conta** (ele cobra a assinatura dos profissionais).
+   - *Redirect URL:* `https://SEU-SITE/api/mp/callback`
+   - *Webhooks:* `https://SEU-SITE/api/webhooks/mercadopago`, com os eventos **Pagamentos** e **Planos e assinaturas** (assinatura e pagamento autorizado). Copie a **chave secreta** da assinatura.
+3. **GitHub:** suba esta pasta para um repositório.
+4. **Netlify:** importe o repositório e cadastre as variáveis do arquivo `.env.exemplo`:
+   `APP_URL`, `BREVO_API_KEY`, `EMAIL_FROM`, `TOKEN_ENC_KEY` (texto aleatório de 32+ caracteres), `MP_CLIENT_ID`, `MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `MP_ACCESS_TOKEN`, `COMPANY_NAME`, `SUPPORT_EMAIL` e `ADMIN_EMAIL`. Não cadastre `DATABASE_URL`.
+5. Publique. O banco da Netlify é criado sozinho e as migrações da pasta `netlify/database/migrations` rodam no deploy.
+6. **Teste:** crie a conta (marque o aceite dos termos), confirme o e-mail, conecte o Mercado Pago em *Ajustes* (conta de teste), use *Serviços > Usar o modelo da minha profissão*, abra o link da sua página em janela anônima, reserve e pague o sinal. Para a assinatura, abra *Mais > Plano e assinatura*.
+
+## Onde mudar valores e textos
+
+- **Preços, dias de teste e limites do plano grátis:** `src/server/planos.js` (no topo do arquivo). Preços valem para novas assinaturas.
+- **Modelos de serviços por profissão:** `src/server/modelos.js`.
+- **Termos e privacidade:** `src/app/(publico)/termos/page.js` e `privacidade/page.js`. O nome e o e-mail que aparecem vêm de `COMPANY_NAME` e `SUPPORT_EMAIL`. Se mudar o texto de forma relevante, mude `TERMS_VERSION` em `src/lib/empresa.js`. **Peça a um advogado para revisar os dois textos antes de vender.**
+- **Erros do servidor:** entre com o e-mail definido em `ADMIN_EMAIL` e abra `/admin/erros`.
+
+## Pontos para confirmar no primeiro teste real
+
+- Se o Pix de qualquer banco é aceito na conta conectada, e se o aplicativo precisa de aprovação do Mercado Pago para receber contas de outros profissionais.
+- Se os avisos (webhooks) chegam: aparecem nos logs das funções da Netlify. Sem o aviso, a página de retorno do cliente, o botão *Verificar pagamento* e o botão *Verificar assinatura* confirmam do mesmo jeito.
+- A assinatura usa a API de assinaturas (preapproval) da sua conta do Mercado Pago, com o e-mail de uma conta Mercado Pago de quem paga.
+
+## Mudanças no banco
+
+Crie sempre um novo arquivo (`0005_nome.sql`). Não edite uma migração já aplicada.

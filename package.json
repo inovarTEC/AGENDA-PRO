@@ -1,0 +1,4 @@
+{"name":"agenda-pro","private":true,"type":"module",
+"scripts":{"dev":"next dev","build":"next build","start":"next start"},
+"dependencies":{"next":"^16.1.0","react":"^19.2.1","react-dom":"^19.2.1","pg":"^8.13.0","@netlify/database":"latest"},
+"engines":{"node":">=22"}}
