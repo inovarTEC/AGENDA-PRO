@@ -3,7 +3,7 @@ import { ctx } from '@/server/perfil';
 import { nowIn } from '@/server/agenda-core';
 import { summary, periodRange, entriesIn, paymentsIn, materialsIn, CATEGORIES } from '@/server/resultado';
 import { addEntry, deleteEntry } from '@/server/gestao';
-import { brl, dmy, monthName, addMonths, validMonth } from '@/lib/format';
+import { brl, dmy, methodLabel, monthName, addMonths, validMonth } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,7 +44,7 @@ export default async function Page({ searchParams }) {
         <div className="g2"><label>Categoria<select name="category">{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label><label>Parcelas no cartão<input name="parts" type="number" min="1" max="24" defaultValue="1" /></label></div>
         <button>Registrar gasto</button></form></div>
 
-    <details><summary><span>Recebimentos ({pays.length})</span></summary>{pays.map((x) => <div className="ln" key={x.id}><span>{dmy(x.day)} • {x.name} • {x.kind === 'sinal' ? 'sinal' : 'restante'} ({x.method})</span><span>{brl(x.amount)}</span></div>)}</details>
+    <details><summary><span>Recebimentos ({pays.length})</span></summary>{pays.map((x) => <div className="ln" key={x.id}><span>{dmy(x.day)} • {x.name} • {x.kind === 'sinal' ? 'sinal' : 'restante'} ({methodLabel(x.method)})</span><span>{brl(x.amount)}</span></div>)}</details>
     <details open><summary><span>Lançamentos ({entries.length})</span></summary>{!entries.length && <p className="mu">Nenhum lançamento no período.</p>}
       {entries.map((e) => <div className="ln" key={e.id}><span>{dmy(e.day)} • {e.description}{e.kind === 'gasto' && e.category ? ` • ${e.category}` : ''}{e.parts > 1 ? ` (${e.part}/${e.parts})` : ''}</span>
         <span className={e.kind === 'ganho' ? 'pos' : ''} style={e.kind === 'ganho' ? { color: 'var(--ac)' } : undefined}>{e.kind === 'ganho' ? '+' : '−'}{brl(e.amount)}<form action={deleteEntry} style={{ display: 'inline' }}><input type="hidden" name="id" value={e.id} /> <button className="sm sec" aria-label="Apagar lançamento">🗑️</button></form></span></div>)}

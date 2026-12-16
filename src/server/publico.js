@@ -1,7 +1,7 @@
 'use server';
 import { q } from './db';
 import { slots, reserve, abandon } from './agenda';
-import { BookError, HOLD_MIN } from './agenda-core';
+import { BookError, HOLD_MIN, REST_LINK_MIN } from './agenda-core';
 import { sellerToken } from './mp';
 import { createPreference } from './mp-core';
 import { tooMany } from './limit';
@@ -59,5 +59,29 @@ export async function book(d) {
     if (e instanceof BookError) return fail(e.message);
     console.error(e);
     return fail('Algo deu errado. Tente de novo.');
+  }
+}
+
+// O cliente paga o restante pelo Mercado Pago (só se o profissional ligou essa opção). O valor é sempre calculado aqui.
+export async function payRest(slug, code) {
+  try {
+    if (await tooMany('rest', 10, 10)) return fail('Muitas tentativas. Espere alguns minutos e tente de novo.');
+    const [a] = await q(`select a.id, a.user_id, a.code, a.amount, a.status, c.name, c.email, p.business, p.slug, p.allow_rest_online,
+        exists (select 1 from mp_accounts m where m.user_id=p.user_id) as mp,
+        coalesce((select sum(x.amount) from payments x where x.appointment_id=a.id and x.status='aprovado'),0) as paid,
+        coalesce((select string_agg(i.description, ' + ' order by i.id) from appointment_items i where i.appointment_id=a.id and i.kind='servico'),'') as services
+      from appointments a join clients c on c.id=a.client_id join profiles p on p.user_id=a.user_id where p.slug=$1 and a.code=$2`, [clean(slug, 40), clean(code, 20).toUpperCase()]);
+    if (!a || !a.allow_rest_online || !a.mp || !['agendado', 'andamento'].includes(a.status)) return fail('O pagamento online do restante não está disponível. Pague no local.');
+    const rest = Math.round(Number(a.amount) * 100) - Math.round(Number(a.paid) * 100);
+    if (rest < 100) return fail('Não há valor a pagar agora.');
+    const pref = await createPreference(await sellerToken(a.user_id), {
+      code: `R-${a.code}`, title: `Restante: ${a.services || 'atendimento'}`, cents: rest, business: a.business, minutes: REST_LINK_MIN,
+      name: a.name, email: a.email, userId: a.user_id, appUrl: process.env.APP_URL, backUrl: `${process.env.APP_URL}/p/${a.slug}/reserva/${a.code}`,
+    });
+    await q('update appointments set rest_link=$2, rest_link_at=now() where id=$1', [a.id, pref.link]);
+    return { ok: true, url: pref.link };
+  } catch (e) {
+    console.error('restante online', e);
+    return fail('Não foi possível abrir o pagamento agora. Tente de novo ou pague no local.');
   }
 }

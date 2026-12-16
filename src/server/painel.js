@@ -6,6 +6,7 @@ import { parseHm, slugify } from '@/lib/format';
 import { dropAccount } from './mp';
 import { confirmByCode } from './pagamento';
 import { enforce } from './planos';
+import { normalizePixKey } from './pix';
 import { nowIn } from './agenda-core';
 import { back } from './nav';
 
@@ -17,10 +18,13 @@ export async function saveProfile(f) {
   const open = parseHm(text(f, 'open', 5)), close = parseHm(text(f, 'close', 5));
   const picked = f.getAll('days').map(String), days = [0, 1, 2, 3, 4, 5, 6].filter((d) => picked.includes(String(d)));
   const step = int(f, 'step', 15, 60, 30), pct = int(f, 'pct', 10, 100, 50), tol = int(f, 'tol', 0, 60, 15), full = int(f, 'full', 1, 20, 8);
+  const pixType = oneOf(f, 'pix_type', ['telefone', 'cpfcnpj', 'email', 'aleatoria'], ''), pixRaw = text(f, 'pix_key', 80), city = text(f, 'city', 15), allowRest = f.get('allow_rest') === 'on';
+  const pixKey = pixRaw ? normalizePixKey(pixType, pixRaw) : '';
+  if (pixRaw && !pixKey) back(AJ, 'pix');
   if (business.length < 2 || slug.length < 3 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || !ok(open) || !ok(close) || close <= open || !days.length || ![15, 30, 60].includes(step)) back(AJ, 'dados');
   try {
-    await q('update profiles set business=$2, slug=$3, phone=$4, address=$5, open_min=$6, close_min=$7, days=$8, step_min=$9, deposit_pct=$10, tolerance_min=$11, full_day=$12 where user_id=$1',
-      [u.id, business, slug, phone, address, open, close, days, step, pct, tol, full]);
+    await q('update profiles set business=$2, slug=$3, phone=$4, address=$5, open_min=$6, close_min=$7, days=$8, step_min=$9, deposit_pct=$10, tolerance_min=$11, full_day=$12, pix_key=$13, pix_type=$14, city=$15, allow_rest_online=$16 where user_id=$1',
+      [u.id, business, slug, phone, address, open, close, days, step, pct, tol, full, pixKey, pixKey ? pixType : '', city, allowRest]);
   } catch (e) {
     if (e.code === '23505') back(AJ, 'slug');
     throw e;
@@ -84,7 +88,7 @@ export async function receiveRest(f) {
 // Marca o sinal como devolvido (a devolução em si é feita no Mercado Pago).
 export async function refundDeposit(f) {
   const u = await requireUser(), aid = id(f);
-  await q("update payments set status='devolvido' where user_id=$1 and appointment_id=$2 and kind='sinal' and status='aprovado'", [u.id, aid]);
+  await q("update payments set status='devolvido' where user_id=$1 and appointment_id=$2 and status='aprovado' and (kind='sinal' or method='mercadopago')", [u.id, aid]);
   await q("update appointments set status='cancelado' where user_id=$1 and id=$2 and status='conflito'", [u.id, aid]);
   back(AG, 'devolvido');
 }

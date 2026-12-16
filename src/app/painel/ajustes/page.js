@@ -11,7 +11,7 @@ const MSG = {
   ok: ['status', 'Ajustes salvos.'], dados: ['alert', 'Confira os campos: nome, endereço da página (letras, números e hífen), horários e pelo menos um dia.'],
   slug: ['alert', 'Este endereço já está em uso. Escolha outro.'], 'mp-ok': ['status', 'Mercado Pago conectado. Os sinais cairão direto na sua conta.'],
   'mp-erro': ['alert', 'Não foi possível conectar o Mercado Pago. Tente de novo.'], 'mp-config': ['alert', 'Conexão ainda não configurada no servidor (MP_CLIENT_ID e MP_CLIENT_SECRET).'],
-  tema: ['status', 'Visual alterado.'], 'mp-desconectado': ['status', 'Mercado Pago desconectado. Sua página não aceita reservas até conectar de novo.'],
+  tema: ['status', 'Visual alterado.'], pix: ['alert', 'A chave Pix não confere com o tipo escolhido. Confira o número, o e-mail ou a chave aleatória.'], 'mp-desconectado': ['status', 'Mercado Pago desconectado. Sua página não aceita reservas até conectar de novo.'],
 };
 
 export default async function Page({ searchParams }) {
@@ -47,6 +47,12 @@ export default async function Page({ searchParams }) {
       <label>Tolerância de atraso do cliente (min)<input name="tol" type="number" min="0" max="60" required defaultValue={p.tolerance_min} /></label>
       <p className="mu">Passada a tolerância, você pode marcar “Faltou” e o sinal fica com você.</p>
       <label>Dia cheio na agenda (atendimentos)<input name="full" type="number" min="1" max="20" required defaultValue={p.full_day} /></label></div>
+    <div className="card"><p className="ct">Receber o restante</p>
+      <label>Tipo da chave Pix<select name="pix_type" defaultValue={p.pix_type || 'telefone'}><option value="telefone">Telefone</option><option value="cpfcnpj">CPF ou CNPJ</option><option value="email">E-mail</option><option value="aleatoria">Chave aleatória</option></select></label>
+      <label>Sua chave Pix (opcional)<input name="pix_key" maxLength={80} defaultValue={p.pix_key} autoComplete="off" /></label>
+      <label>Cidade (aparece no Pix)<input name="city" maxLength={15} defaultValue={p.city} placeholder="Ex.: Recife" /></label>
+      <p className="mu">Com a chave, a tela do atendimento gera o QR Code do Pix com o valor exato do restante. O dinheiro cai direto na sua conta, sem o Mercado Pago, e você confirma no seu banco.</p>
+      <label><input type="checkbox" name="allow_rest" defaultChecked={p.allow_rest_online} />Deixar o cliente pagar o restante online (Mercado Pago), na página da reserva dele</label></div>
     <button>Salvar ajustes</button></form>
     <form action={setTheme} className="card" style={{ marginTop: 12 }}><p className="ct">Visual</p>
       <label>Tema<select name="theme" defaultValue={theme}><option value="executivo">Executivo (claro)</option><option value="noturno">Noturno (escuro)</option><option value="facil">Fácil de ler (letra maior)</option></select></label><button className="sec">Aplicar</button></form>

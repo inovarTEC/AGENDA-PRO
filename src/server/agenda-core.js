@@ -3,6 +3,7 @@
 import { randomInt } from 'node:crypto';
 
 export const HOLD_MIN = 30;          // tempo que o horário fica preso aguardando o pagamento
+export const REST_LINK_MIN = 120;   // validade do link de pagamento do restante
 export const LEAD_MIN = 30;          // não aceita horário que começa em menos de 30 min
 export const WINDOW_DAYS = 30;       // até quantos dias à frente o cliente pode marcar
 export const MAX_SERVICES = 6;
@@ -169,5 +170,24 @@ export function makeAgenda({ q, tx }) {
     });
   }
 
-  return { quote: (userId, pct, ids) => quote(q, userId, pct, ids), slots, reserve, abandon, confirm, addManual, move };
+  // Pagamento do restante pelo Mercado Pago (referência "R-<código>"): sempre registra o valor aprovado e, se quitou, marca o atendimento como pago.
+  async function confirmRest(userId, pay) {
+    if (!pay || pay.status !== 'approved' || pay.currency !== 'BRL' || !String(pay.ref).startsWith('R-')) return { ok: false, reason: 'not_approved' };
+    const code = String(pay.ref).slice(2);
+    return tx(async (run) => {
+      const [pre] = await run("select to_char(a.starts_at,'YYYY-MM-DD') as d, p.tz from appointments a join profiles p on p.user_id=a.user_id where a.user_id=$1 and a.code=$2", [userId, code]);
+      if (!pre) return { ok: false, reason: 'not_found' };
+      await lock(run, userId, pre.d);
+      const [a] = await run('select id, status, amount from appointments where user_id=$1 and code=$2 for update', [userId, code]);
+      const [seen] = await run('select 1 as x from payments where mp_payment_id=$1', [pay.id]);
+      if (seen) return { ok: true, confirmed: false, already: true, id: Number(a.id) };
+      await run("insert into payments (user_id, appointment_id, kind, amount, method, mp_payment_id) values ($1,$2,'restante',$3,'mercadopago',$4)", [userId, a.id, pay.cents / 100, pay.id]);
+      const [{ paid }] = await run("select coalesce(sum(amount),0) as paid from payments where appointment_id=$1 and status='aprovado'", [a.id]);
+      const settled = Math.round(Number(paid) * 100) >= Math.round(Number(a.amount) * 100);
+      if (settled && ['agendado', 'andamento', 'atendido'].includes(a.status)) await run('update appointments set paid_on = coalesce(paid_on, $2::date) where id=$1', [a.id, nowIn(pre.tz).day]);
+      return { ok: true, confirmed: true, rest: true, settled, id: Number(a.id) };
+    });
+  }
+
+  return { quote: (userId, pct, ids) => quote(q, userId, pct, ids), slots, reserve, abandon, confirm, confirmRest, addManual, move };
 }

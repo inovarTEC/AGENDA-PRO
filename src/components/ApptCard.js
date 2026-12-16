@@ -9,10 +9,10 @@ const Hidden = ({ id }) => <input type="hidden" name="id" value={id} />;
 export default function ApptCard({ a }) {
   const total = Number(a.amount), paid = Number(a.paid), rest = Math.max(0, total - paid);
   const tone = a.status === 'conflito' ? 'e' : ['aguardando', 'cancelado'].includes(a.status) || (a.status === 'atendido' && !a.settled) ? 'w' : '';
-  const payable = ['agendado', 'andamento'].includes(a.status) || (a.status === 'atendido' && !a.settled);
+  const live = ['agendado', 'andamento'].includes(a.status), payable = (live || (a.status === 'atendido' && !a.settled)) && rest > 0;
   return <div className={`card ${tone}`}>
     <div className="row"><span className="big">{a.t1}</span>
-      <span className={`pill ${tone}`}>{a.status === 'agendado' && a.has_sinal ? '✅ Sinal pago' : a.status === 'atendido' && a.settled ? '✅ Pago' : LABEL[a.status]}</span></div>
+      <span className={`pill ${tone}`}>{live && a.settled ? '✅ Pago' : a.status === 'agendado' && a.has_sinal ? '✅ Sinal pago' : a.status === 'atendido' && a.settled ? '✅ Pago' : LABEL[a.status]}</span></div>
     <p style={{ margin: '6px 0 0', fontWeight: 800 }}><Link href={`/painel/agenda/${a.id}`}>{a.name}</Link></p>
     <p className="mu" style={{ margin: 0 }}>{a.services}</p>
     <p className="mu" style={{ margin: '4px 0 0' }}>Total {brl(total)} • Pago {brl(paid)}{payable ? ` • Falta ${brl(rest)}` : ''}</p>

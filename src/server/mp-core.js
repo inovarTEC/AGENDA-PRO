@@ -44,7 +44,7 @@ export async function createPreference(token, d) {
     statement_descriptor: descriptor(d.business),
     expires: true,
     expiration_date_to: new Date(Date.now() + d.minutes * 60000).toISOString().replace('Z', '+00:00'),
-    payer: { name: d.name, email: d.email },
+    ...(d.email ? { payer: { name: d.name, email: d.email } } : {}),
     back_urls: { success: d.backUrl, failure: d.backUrl, pending: d.backUrl },
     auto_return: 'approved',
     notification_url: `${d.appUrl}/api/webhooks/mercadopago?p=${d.userId}&source_news=webhooks`,

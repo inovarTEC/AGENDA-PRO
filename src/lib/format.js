@@ -42,3 +42,6 @@ export const validDate = (s) => {
   const d = new Date(`${s}T12:00:00Z`);
   return !Number.isNaN(+d) && d.toISOString().slice(0, 10) === s;
 };
+// Nome da forma de pagamento mostrada ao profissional e ao cliente.
+export const METHOD_LABEL = { mercadopago: 'Mercado Pago (Pix ou cartão)', pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro' };
+export const methodLabel = (m) => METHOD_LABEL[m] ?? m;
