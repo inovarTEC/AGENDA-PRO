@@ -49,12 +49,12 @@ export function makeAgenda({ q, tx }) {
     return { items, total, dur: items.reduce((a, x) => a + x.dur, 0), buffer: Math.max(...items.map((x) => x.buffer)), deposit: Math.round((total * depositPct) / 100) };
   }
 
-  async function freeSlots(run, prof, day, dur, buffer) {
+  async function freeSlots(run, prof, day, dur, buffer, exceptId = 0) {
     const now = nowIn(prof.tz);
     if (!validDay(day) || day < now.day || day > addDays(now.day, WINDOW_DAYS)) return [];
     if (!prof.days.map(Number).includes(weekdayOf(day))) return [];
     const busy = await run(`select (extract(epoch from (starts_at - $2::timestamp)) / 60)::int as s, (extract(epoch from (ends_at - $2::timestamp)) / 60)::int as e
-      from appointments where user_id=$1 and ends_at > $2::timestamp and starts_at < $2::timestamp + interval '1 day' and ${BUSY}`, [prof.user_id, day]);
+      from appointments where user_id=$1 and id <> $3 and ends_at > $2::timestamp and starts_at < $2::timestamp + interval '1 day' and ${BUSY}`, [prof.user_id, day, exceptId]);
     const out = [];
     for (let s = prof.open_min; s + dur <= prof.close_min; s += prof.step_min) {
       if (day === now.day && s < now.min + LEAD_MIN) continue;
@@ -137,6 +137,46 @@ export function makeAgenda({ q, tx }) {
     });
   }
 
+  // ---------- o próprio cliente cancela ou remarca (código da reserva = chave de acesso)
+  // Dentro do prazo (cancel_hours antes do horário): cancela ou remarca sozinho. Fora dele, só o profissional decide.
+  const mine = async (run, prof, code, lockIt = false) => (await run(`select id, status, reschedules, to_char(starts_at,'YYYY-MM-DD') as d, to_char(starts_at,'HH24:MI') as hm,
+      (extract(epoch from (ends_at - starts_at)) / 60)::int as span, (starts_at - (now() at time zone $3) >= make_interval(hours => $4::int)) as in_time
+    from appointments where user_id=$1 and code=$2 ${lockIt ? 'for update' : ''}`, [prof.user_id, code, prof.tz, prof.cancel_hours]))[0];
+
+  async function clientCancel(prof, code) {
+    return tx(async (run) => {
+      const pre = await mine(run, prof, code);
+      if (!pre) throw new BookError('status', 'Reserva não encontrada.');
+      await lock(run, prof.user_id, pre.d);
+      const a = await mine(run, prof, code, true);
+      if (a.status !== 'agendado') throw new BookError('status', 'Esta reserva não pode ser cancelada por aqui.');
+      if (!a.in_time) throw new BookError('prazo', `O prazo para cancelar sozinho já passou (até ${prof.cancel_hours}h antes). Fale com o profissional.`);
+      await run("update appointments set status='cancelado', cancelled_by='cliente' where id=$1", [a.id]);
+      return { id: Number(a.id), d: a.d, hm: a.hm };
+    });
+  }
+  async function clientSlots(prof, code, day) {
+    const a = await mine(q, prof, code);
+    if (!a || a.status !== 'agendado' || !a.in_time || Number(a.reschedules) >= 1) return [];
+    return freeSlots(q, prof, day, Number(a.span), 0, Number(a.id));
+  }
+  async function clientReschedule(prof, code, day, start) {
+    if (!validDay(day) || !Number.isInteger(start) || start < 0 || start > 1439) throw new BookError('horario', 'Escolha o dia e o horário.');
+    return tx(async (run) => {
+      const pre = await mine(run, prof, code);
+      if (!pre) throw new BookError('status', 'Reserva não encontrada.');
+      for (const d of [...new Set([pre.d, day])].sort()) await lock(run, prof.user_id, d);
+      const a = await mine(run, prof, code, true);
+      if (a.status !== 'agendado') throw new BookError('status', 'Esta reserva não pode ser remarcada por aqui.');
+      if (!a.in_time) throw new BookError('prazo', `O prazo para remarcar sozinho já passou (até ${prof.cancel_hours}h antes). Fale com o profissional.`);
+      if (Number(a.reschedules) >= 1) throw new BookError('limite', 'Esta reserva já foi remarcada uma vez. Fale com o profissional para mudar de novo.');
+      if (!(await freeSlots(run, prof, day, Number(a.span), 0, Number(a.id))).includes(start)) throw new BookError('horario_ocupado', 'Esse horário não está mais livre. Escolha outro.');
+      const [t] = await run("select ($1::date + make_interval(mins => $2::int))::text as s, ($1::date + make_interval(mins => $3::int))::text as e", [day, start, start + Number(a.span)]);
+      await run('update appointments set starts_at=$2::timestamp, ends_at=$3::timestamp, reschedules=reschedules+1 where id=$1', [a.id, t.s, t.e]);
+      return { id: Number(a.id), oldD: a.d, oldHm: a.hm };
+    });
+  }
+
   // Libera o horário quando a cobrança não pôde ser criada.
   const abandon = (userId, id) => q("update appointments set status='cancelado' where user_id=$1 and id=$2 and status='aguardando'", [userId, id]);
 
@@ -189,5 +229,5 @@ export function makeAgenda({ q, tx }) {
     });
   }
 
-  return { quote: (userId, pct, ids) => quote(q, userId, pct, ids), slots, reserve, abandon, confirm, confirmRest, addManual, move };
+  return { quote: (userId, pct, ids) => quote(q, userId, pct, ids), slots, reserve, abandon, confirm, confirmRest, addManual, move, clientCancel, clientSlots, clientReschedule };
 }

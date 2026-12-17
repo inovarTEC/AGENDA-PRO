@@ -3,6 +3,7 @@
 **Etapa 1:** cadastro com confirmação de e-mail (Brevo), página pública `/p/seu-nome`, reserva com sinal pelo Mercado Pago (cada profissional conecta a própria conta), horário preso por 30 minutos e confirmação automática pelo webhook.
 **Etapa 2:** gestão (Início, Agenda em Lista/Semana/Mês, atendimentos, Clientes, Resultado, Checklists, Backup).
 **Etapa 4 (parte 1):** cobrar o restante na tela do atendimento (Pix da chave do profissional com QR Code, link do Mercado Pago para Pix ou cartão, ou dinheiro), página do cliente com pagamentos, WhatsApp e opção de pagar o restante online.
+**Etapa 4 (parte 2):** o cliente cancela ou remarca pelo link da reserva dentro do prazo (padrão 3h antes), indicadores de cancelamentos e faltas, mensagens de WhatsApp editáveis e limpeza diária de dados antigos.
 **Etapa 3:** teste grátis de 7 dias, plano grátis com limites, assinatura mensal e anual, modelos de serviços por profissão, Termos de uso e Política de privacidade, excluir conta e registro de erros.
 
 ## Passo a passo
@@ -13,7 +14,7 @@
    - *Webhooks:* `https://SEU-SITE/api/webhooks/mercadopago`, com os eventos **Pagamentos** e **Planos e assinaturas** (assinatura e pagamento autorizado). Copie a **chave secreta** da assinatura.
 3. **GitHub:** suba esta pasta para um repositório.
 4. **Netlify:** importe o repositório e cadastre as variáveis do arquivo `.env.exemplo`:
-   `APP_URL`, `BREVO_API_KEY`, `EMAIL_FROM`, `TOKEN_ENC_KEY` (texto aleatório de 32+ caracteres), `MP_CLIENT_ID`, `MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `MP_ACCESS_TOKEN`, `COMPANY_NAME`, `SUPPORT_EMAIL` e `ADMIN_EMAIL`. Não cadastre `DATABASE_URL`.
+   `APP_URL`, `BREVO_API_KEY`, `EMAIL_FROM`, `TOKEN_ENC_KEY` (texto aleatório de 32+ caracteres), `MP_CLIENT_ID`, `MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `MP_ACCESS_TOKEN`, `COMPANY_NAME`, `SUPPORT_EMAIL`, `ADMIN_EMAIL` e `CRON_SECRET` (texto aleatório de 16+ caracteres, para a limpeza diária). Não cadastre `DATABASE_URL`.
 5. Publique. O banco da Netlify é criado sozinho e as migrações da pasta `netlify/database/migrations` rodam no deploy.
 6. **Teste:** crie a conta (marque o aceite dos termos), confirme o e-mail, conecte o Mercado Pago em *Ajustes* (conta de teste), use *Serviços > Usar o modelo da minha profissão*, abra o link da sua página em janela anônima, reserve e pague o sinal. Para a assinatura, abra *Mais > Plano e assinatura*.
 
@@ -22,6 +23,11 @@
 - Em *Ajustes > Receber o restante*, cadastre sua chave Pix (telefone, CPF/CNPJ, e-mail ou aleatória) e a cidade. A tela do atendimento passa a gerar o QR Code do Pix com o valor exato. Esse Pix **não passa pelo Mercado Pago**: confira no seu banco e toque em *Recebi o Pix*.
 - O link do Mercado Pago (Pix ou cartão) confirma sozinho, com a tarifa do Mercado Pago.
 - A opção *Deixar o cliente pagar o restante online* vem desligada.
+
+## Regras de cancelamento e limpeza
+
+- O prazo é definido em *Ajustes > Sinal e atraso* (0 a 72 horas). Dentro do prazo, o cliente cancela ou remarca (uma vez) pelo link da reserva; fora dele, o sinal fica com o profissional.
+- A limpeza roda todo dia (função agendada `netlify/functions/limpeza.mjs`, só no site publicado): apaga reservas expiradas ou canceladas sem pagamento após 90 dias e retira nome, telefone e e-mail de clientes sem atendimento há mais de 2 anos.
 
 ## Onde mudar valores e textos
 

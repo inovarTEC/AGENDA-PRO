@@ -1,12 +1,13 @@
 'use server';
 import { q } from './db';
-import { slots, reserve, abandon } from './agenda';
+import { slots, reserve, abandon, clientCancel, clientSlots, clientReschedule } from './agenda';
 import { BookError, HOLD_MIN, REST_LINK_MIN } from './agenda-core';
 import { sellerToken } from './mp';
 import { createPreference } from './mp-core';
 import { tooMany } from './limit';
 import { onlyDigits } from '@/lib/format';
 import { canAdd } from './planos';
+import { notifyChange } from './notify';
 
 const fail = (message) => ({ ok: false, message });
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -83,5 +84,47 @@ export async function payRest(slug, code) {
   } catch (e) {
     console.error('restante online', e);
     return fail('Não foi possível abrir o pagamento agora. Tente de novo ou pague no local.');
+  }
+}
+
+// ---------- o cliente cancela ou remarca a própria reserva (o código da reserva é a chave de acesso)
+const own = async (slug, code) => {
+  const [prof] = await q('select p.* from profiles p where p.slug=$1', [clean(slug, 40)]);
+  return prof ? { prof, code: clean(code, 20).toUpperCase() } : null;
+};
+
+export async function cancelMine(slug, code) {
+  try {
+    if (await tooMany('selfsvc', 20, 10)) return fail('Muitas tentativas. Espere alguns minutos.');
+    const o = await own(slug, code);
+    if (!o) return fail('Reserva não encontrada.');
+    const r = await clientCancel(o.prof, o.code);
+    await notifyChange(r.id, 'cancelou', { d: r.d, hm: r.hm });
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof BookError) return fail(e.message);
+    console.error('cancelar pelo cliente', e);
+    return fail('Algo deu errado. Tente de novo ou fale com o profissional.');
+  }
+}
+export async function rescheduleSlots(slug, code, day) {
+  try {
+    const o = await own(slug, code);
+    if (!o) return fail('Reserva não encontrada.');
+    return { ok: true, slots: await clientSlots(o.prof, o.code, String(day)) };
+  } catch (e) { console.error(e); return fail('Não foi possível carregar os horários.'); }
+}
+export async function rescheduleMine(slug, code, day, start) {
+  try {
+    if (await tooMany('selfsvc', 20, 10)) return fail('Muitas tentativas. Espere alguns minutos.');
+    const o = await own(slug, code);
+    if (!o) return fail('Reserva não encontrada.');
+    const r = await clientReschedule(o.prof, o.code, String(day), Number(start));
+    await notifyChange(r.id, 'remarcou', { d: r.oldD, hm: r.oldHm });
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof BookError) return fail(e.message);
+    console.error('remarcar pelo cliente', e);
+    return fail('Algo deu errado. Tente de novo ou fale com o profissional.');
   }
 }

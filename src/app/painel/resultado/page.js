@@ -29,6 +29,11 @@ export default async function Page({ searchParams }) {
       <div className="card"><span className="mu">{s.profit < 0 ? 'Prejuízo' : 'Lucro'}</span><b className={`big ${s.profit < 0 ? 'neg' : 'pos'}`}>{brl(s.profit / 100)}</b></div>
       <div className="card"><span className="mu">A receber</span><b className="big">{brl(s.receivable / 100)}</b></div>
     </div>
+    <div className="card"><p className="ct">Cancelamentos e faltas</p>
+      <div className="ln"><span>Cancelamentos</span><b>{s.cancelled}{s.byClient ? ` (${s.byClient} pelo cliente)` : ''}</b></div>
+      <div className="ln"><span>Faltas</span><b>{s.noshow}</b></div>
+      <div className="ln"><span>Sinais retidos (faltas)</span><b>{brl(s.retained / 100)}</b></div>
+      <div className="ln"><span>Valores a devolver (cancelados)</span><b>{brl(s.toReturn / 100)}</b></div></div>
     {s.margin !== null && <p className="mu">{s.margin}% do que você ganhou ficou com você. Ganhos contam quando o dinheiro entra (sinal e restante); a tarifa do Mercado Pago não é descontada aqui.</p>}
     {s.spend.length > 0 && <div className="card"><p className="ct">Onde foi o dinheiro</p>{s.spend.map(([c, v]) => <div className="ln" key={c}><span>{c}</span><span>{brl(v / 100)} ({Math.round((v / s.spendTotal) * 100)}%)</span></div>)}</div>}
     <div className="acts" style={{ marginBottom: 12 }}><Link className="btn sm sec" href={`/painel/resultado/relatorio?${q2}`}>Relatório (PDF)</Link><a className="btn sm sec" href={`/painel/resultado/csv?${q2}`}>Exportar CSV</a></div>

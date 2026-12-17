@@ -19,12 +19,13 @@ export async function saveProfile(f) {
   const picked = f.getAll('days').map(String), days = [0, 1, 2, 3, 4, 5, 6].filter((d) => picked.includes(String(d)));
   const step = int(f, 'step', 15, 60, 30), pct = int(f, 'pct', 10, 100, 50), tol = int(f, 'tol', 0, 60, 15), full = int(f, 'full', 1, 20, 8);
   const pixType = oneOf(f, 'pix_type', ['telefone', 'cpfcnpj', 'email', 'aleatoria'], ''), pixRaw = text(f, 'pix_key', 80), city = text(f, 'city', 15), allowRest = f.get('allow_rest') === 'on';
+  const cancelHours = int(f, 'cancel_hours', 0, 72, 3), msgs = ['confirm', 'remind', 'charge'].map((k) => text(f, `msg_${k}`, 300));
   const pixKey = pixRaw ? normalizePixKey(pixType, pixRaw) : '';
   if (pixRaw && !pixKey) back(AJ, 'pix');
   if (business.length < 2 || slug.length < 3 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || !ok(open) || !ok(close) || close <= open || !days.length || ![15, 30, 60].includes(step)) back(AJ, 'dados');
   try {
-    await q('update profiles set business=$2, slug=$3, phone=$4, address=$5, open_min=$6, close_min=$7, days=$8, step_min=$9, deposit_pct=$10, tolerance_min=$11, full_day=$12, pix_key=$13, pix_type=$14, city=$15, allow_rest_online=$16 where user_id=$1',
-      [u.id, business, slug, phone, address, open, close, days, step, pct, tol, full, pixKey, pixKey ? pixType : '', city, allowRest]);
+    await q('update profiles set business=$2, slug=$3, phone=$4, address=$5, open_min=$6, close_min=$7, days=$8, step_min=$9, deposit_pct=$10, tolerance_min=$11, full_day=$12, pix_key=$13, pix_type=$14, city=$15, allow_rest_online=$16, cancel_hours=$17, msg_confirm=$18, msg_remind=$19, msg_charge=$20 where user_id=$1',
+      [u.id, business, slug, phone, address, open, close, days, step, pct, tol, full, pixKey, pixKey ? pixType : '', city, allowRest, cancelHours, ...msgs]);
   } catch (e) {
     if (e.code === '23505') back(AJ, 'slug');
     throw e;
@@ -64,7 +65,7 @@ export async function deleteService(f) {
 // Todas as ações abaixo só mexem em atendimentos do próprio usuário (user_id na consulta).
 export async function cancelAppointment(f) {
   const u = await requireUser();
-  await q("update appointments set status='cancelado', hold_expires_at=null where user_id=$1 and id=$2 and status in ('aguardando','agendado','conflito')", [u.id, id(f)]);
+  await q("update appointments set status='cancelado', cancelled_by='profissional', hold_expires_at=null where user_id=$1 and id=$2 and status in ('aguardando','agendado','conflito')", [u.id, id(f)]);
   back(AG, 'cancelado');
 }
 export async function markNoShow(f) {

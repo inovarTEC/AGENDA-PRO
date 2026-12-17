@@ -29,6 +29,8 @@ export default function Agendar({ slug, services, depositPct, min, max, days }) 
     return () => { off = true; };
   }, [sel, day, slug, tick, closed]);
 
+  // Dados já digitados ficam só neste aparelho, para o cliente agendar de novo sem digitar tudo.
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem('agenda-cliente') || 'null'); if (v && typeof v === 'object') setF({ name: String(v.name || ''), phone: String(v.phone || ''), email: String(v.email || '') }); } catch { /* sem dados */ } }, []);
   const toggle = (id) => { setMsg(''); setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); };
 
   async function submit(e) {
@@ -36,7 +38,7 @@ export default function Agendar({ slug, services, depositPct, min, max, days }) 
     setBusy(true); setMsg('');
     try {
       const r = await book({ slug, ids: sel, day, start, ...f });
-      if (r.ok) { window.location.href = r.url; return; }
+      if (r.ok) { try { localStorage.setItem('agenda-cliente', JSON.stringify(f)); } catch { /* sem permissão */ } window.location.href = r.url; return; }
       setMsg(r.message); setBusy(false);
       if (/ocupado/i.test(r.message)) setTick((t) => t + 1);
     } catch { setMsg('Algo deu errado. Tente de novo.'); setBusy(false); }

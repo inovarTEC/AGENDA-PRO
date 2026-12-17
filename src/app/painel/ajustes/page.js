@@ -4,6 +4,7 @@ import { ctx } from '@/server/perfil';
 import { hhmm, DOW_SHORT } from '@/lib/format';
 import { saveProfile, disconnectMp } from '@/server/painel';
 import { setTheme } from '@/server/gestao';
+import { MSG_DEFAULT, MSG_LABEL, MSG_FIELDS } from '@/lib/mensagens';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,6 +47,8 @@ export default async function Page({ searchParams }) {
       <label>Sinal (% do total)<input name="pct" type="number" min="10" max="100" required defaultValue={p.deposit_pct} /></label>
       <label>Tolerância de atraso do cliente (min)<input name="tol" type="number" min="0" max="60" required defaultValue={p.tolerance_min} /></label>
       <p className="mu">Passada a tolerância, você pode marcar “Faltou” e o sinal fica com você.</p>
+      <label>Prazo para o cliente cancelar ou remarcar sozinho (horas antes)<input name="cancel_hours" type="number" min="0" max="72" required defaultValue={p.cancel_hours} /></label>
+      <p className="mu">Dentro do prazo, o cliente cancela ou remarca pelo link da reserva e você devolve o sinal se for o caso. Depois do prazo, o sinal fica com você e quem decide é você. O prazo aparece para o cliente antes de pagar.</p>
       <label>Dia cheio na agenda (atendimentos)<input name="full" type="number" min="1" max="20" required defaultValue={p.full_day} /></label></div>
     <div className="card"><p className="ct">Receber o restante</p>
       <label>Tipo da chave Pix<select name="pix_type" defaultValue={p.pix_type || 'telefone'}><option value="telefone">Telefone</option><option value="cpfcnpj">CPF ou CNPJ</option><option value="email">E-mail</option><option value="aleatoria">Chave aleatória</option></select></label>
@@ -53,6 +56,9 @@ export default async function Page({ searchParams }) {
       <label>Cidade (aparece no Pix)<input name="city" maxLength={15} defaultValue={p.city} placeholder="Ex.: Recife" /></label>
       <p className="mu">Com a chave, a tela do atendimento gera o QR Code do Pix com o valor exato do restante. O dinheiro cai direto na sua conta, sem o Mercado Pago, e você confirma no seu banco.</p>
       <label><input type="checkbox" name="allow_rest" defaultChecked={p.allow_rest_online} />Deixar o cliente pagar o restante online (Mercado Pago), na página da reserva dele</label></div>
+    <div className="card"><p className="ct">Mensagens de WhatsApp para o cliente</p>
+      <p className="mu">Deixe em branco para usar a mensagem padrão. Campos que você pode usar: {MSG_FIELDS.map((k) => `{${k}}`).join(' ')}</p>
+      {['confirm', 'remind', 'charge'].map((k) => <label key={k}>{MSG_LABEL[k]}<textarea name={`msg_${k}`} rows={3} maxLength={300} defaultValue={p[`msg_${k}`]} placeholder={MSG_DEFAULT[k]} /></label>)}</div>
     <button>Salvar ajustes</button></form>
     <form action={setTheme} className="card" style={{ marginTop: 12 }}><p className="ct">Visual</p>
       <label>Tema<select name="theme" defaultValue={theme}><option value="executivo">Executivo (claro)</option><option value="noturno">Noturno (escuro)</option><option value="facil">Fácil de ler (letra maior)</option></select></label><button className="sec">Aplicar</button></form>

@@ -25,6 +25,7 @@ export default async function Page({ params, searchParams }) {
     <h1>{c.name}</h1>
     {sp.m === 'ok' && <p role="status">Salvo.</p>}{sp.m === 'dados' && <p role="alert">Informe o nome.</p>}
     <div className="kpi"><div className="card"><span className="mu">Já pagou</span><b className="big pos">{brl(paid)}</b></div><div className="card"><span className="mu">A receber</span><b className="big">{brl(due)}</b></div></div>
+    <p className="mu">Cancelou {hist.filter((h) => h.status === 'cancelado').length} vez(es) • Faltou {hist.filter((h) => h.status === 'nao').length} vez(es)</p>
     <div className="acts" style={{ marginBottom: 12 }}>{c.phone && <><a className="btn sm sec" href={`tel:+55${c.phone}`}>Ligar</a><a className="btn sm sec" href={waLink(c.phone, `Olá, ${c.name}!`)}>WhatsApp</a></>}
       <Link className="btn sm" href={`/painel/agenda/novo?c=${c.id}`}>+ Novo atendimento</Link></div>
     <p className="ct">Histórico</p>

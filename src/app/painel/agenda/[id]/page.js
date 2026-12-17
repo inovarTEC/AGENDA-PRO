@@ -10,6 +10,7 @@ import { brl, dmy, weekday, DOW, waLink, methodLabel } from '@/lib/format';
 import { cancelAppointment, markNoShow, receiveRest } from '@/server/painel';
 import { moveAppointment, addItem, removeItem, arrive, leave, finishService, archiveAppointment, deleteAppointment } from '@/server/gestao';
 import { createRestCharge, verifyRest } from '@/server/restante';
+import { renderMsg, templateOf, MSG_LABEL } from '@/lib/mensagens';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,11 +41,8 @@ export default async function Page({ params, searchParams }) {
   const when = `${DOW[weekday(a.day)]}, ${dmy(a.day)} às ${a.hm}`, first = a.name.split(' ')[0];
   const linkFresh = a.rest_link && a.rest_link_at && Date.now() - new Date(a.rest_link_at).getTime() < REST_LINK_MIN * 60000;
   const code = p.pix_key && restCents >= 1 ? pixPayload({ key: p.pix_key, name: p.business, city: p.city, amountCents: restCents, txid: a.code }) : '';
-  const msgs = a.phone ? [
-    ['Confirmar horário', `Olá, ${first}! Seu horário está confirmado: ${when}. ${p.business}`],
-    ['Lembrete', `Olá, ${first}! Lembrete do seu horário: ${when} em ${p.business}.${p.address ? ` Endereço: ${p.address}.` : ''}`],
-    ...(rest >= 1 ? [['Cobrar restante', `Olá, ${first}! Falta ${brl(rest)} do seu atendimento.${linkFresh ? ` Pague pelo link: ${a.rest_link}` : ''}`]] : []),
-  ] : [];
+  const vars = { nome: first, data: when, dia: dmy(a.day), hora: a.hm, negocio: p.business, endereco: p.address ? ` Endereço: ${p.address}.` : '', total: brl(total), restante: brl(rest), link: linkFresh ? ` Pague pelo link: ${a.rest_link}` : '', codigo: a.code };
+  const msgs = a.phone ? ['confirm', 'remind', ...(rest >= 1 ? ['charge'] : [])].map((k) => [MSG_LABEL[k], renderMsg(templateOf(p, k), vars)]) : [];
   return <>
     <p><Link href="/painel/agenda">‹ Agenda</Link></p>
     <h1>{a.name}</h1>
