@@ -5,8 +5,8 @@ import { ctx } from './perfil';
 import { back } from './nav';
 import { text, id, int, money, ok, oneOf, date, split, plusMonths, groupKey } from './valid';
 import { parseHm, onlyDigits, hhmm } from '@/lib/format';
-import { nowIn, BookError } from './agenda-core';
-import { addManual, move } from './agenda';
+import { nowIn, BookError, validDay } from './agenda-core';
+import { addManual, move, slotsFor } from './agenda';
 import { CATEGORIES } from './resultado';
 import { NOTICE_KEYS } from './avisos';
 import { snapshot, open, replaceAll, BackupError } from './backup';
@@ -19,6 +19,16 @@ const localNow = (tz) => { const n = nowIn(tz); return `${n.day} ${hhmm(n.min)}`
 const recalc = (run, uid, aid) => run("update appointments set amount = coalesce((select sum(i.amount) from appointment_items i where i.appointment_id=appointments.id and (i.kind='servico' or i.charge)),0) where user_id=$1 and id=$2", [uid, aid]);
 
 // ---------- atendimentos
+// Horários livres para o agendamento manual: a mesma grade que o cliente vê (expediente, folga e reservas em andamento).
+export async function manualSlots(d) {
+  const { u, p } = await ctx();
+  const ids = [...new Set((Array.isArray(d?.ids) ? d.ids : []).map(Number))].filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 12);
+  const rows = ids.length ? await q('select duration_min, buffer_min from services where user_id=$1 and id = any($2::bigint[])', [u.id, ids]) : [];
+  const given = Number(d?.duration), dur = Number.isInteger(given) && given >= 5 && given <= 480 ? given : rows.reduce((a, r) => a + Number(r.duration_min), 0) || 30;
+  const buffer = rows.length ? Math.max(...rows.map((r) => Number(r.buffer_min))) : 0;
+  const day = String(d?.day ?? '');
+  return { ok: true, slots: validDay(day) ? await slotsFor(p, day, dur, buffer) : [] };
+}
 export async function createAppointment(f) {
   const { u, p } = await ctx();
   const clientId = id(f, 'client_id'), name = text(f, 'name', 80), phone = onlyDigits(text(f, 'phone', 20)).slice(0, 13), email = text(f, 'email', 200).toLowerCase();

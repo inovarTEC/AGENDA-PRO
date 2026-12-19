@@ -7,7 +7,7 @@ import { createPreference } from './mp-core';
 import { tooMany } from './limit';
 import { onlyDigits } from '@/lib/format';
 import { canAdd } from './planos';
-import { notifyChange } from './notify';
+import { notifyChange, notifyHold } from './notify';
 
 const fail = (message) => ({ ok: false, message });
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -47,9 +47,10 @@ export async function book(d) {
     try {
       const pref = await createPreference(await sellerToken(p.user_id), {
         code: r.code, title: `Sinal: ${r.items.map((i) => i.name).join(' + ')}`, cents: r.depositCents, business: p.business,
-        minutes: HOLD_MIN, name, email, userId: p.user_id, appUrl: process.env.APP_URL, backUrl: `${process.env.APP_URL}/p/${p.slug}/reserva/${r.code}`,
+        minutes: p.hold_minutes || HOLD_MIN, name, email, userId: p.user_id, appUrl: process.env.APP_URL, backUrl: `${process.env.APP_URL}/p/${p.slug}/reserva/${r.code}`,
       });
       await q('update appointments set mp_pref_id=$2 where id=$1', [r.id, pref.id]);
+      if (p.email_hold) await notifyHold(r.id, pref.link);
       return { ok: true, url: pref.link };
     } catch (e) {
       console.error('cobrança', e);

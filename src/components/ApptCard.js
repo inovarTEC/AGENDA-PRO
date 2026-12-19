@@ -17,7 +17,7 @@ export default function ApptCard({ a }) {
     <p className="mu" style={{ margin: 0 }}>{a.services}</p>
     <p className="mu" style={{ margin: '4px 0 0' }}>Total {brl(total)} • Pago {brl(paid)}{payable ? ` • Falta ${brl(rest)}` : ''}</p>
     {a.phone && <p className="mu" style={{ margin: '4px 0 0' }}><a href={waLink(a.phone, `Olá, ${a.name}! Aqui é sobre o seu horário das ${a.t1}.`)}>WhatsApp</a> • {a.phone}</p>}
-    {a.status === 'aguardando' && <p className="mu" style={{ margin: '6px 0 0' }}>O horário fica reservado por 30 minutos enquanto o cliente paga.</p>}
+    {a.status === 'aguardando' && <p className="mu" style={{ margin: '6px 0 0' }}>O horário fica reservado por mais {a.hold_left} min enquanto o cliente paga; depois volta a ficar livre.</p>}
     {a.status === 'conflito' && <p style={{ margin: '6px 0 0' }}>O cliente pagou depois que o horário foi liberado e outro cliente já o ocupa. Devolva o sinal pelo Mercado Pago e marque abaixo.</p>}
     {a.status === 'cancelado' && a.has_sinal && <p className="mu" style={{ margin: '6px 0 0' }}>Existe um sinal pago nesta reserva. Devolva pelo Mercado Pago, se for o caso, e marque abaixo.</p>}
     <div className="acts">

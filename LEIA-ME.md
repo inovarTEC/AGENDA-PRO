@@ -16,7 +16,7 @@
 4. **Netlify:** importe o repositório e cadastre as variáveis do arquivo `.env.exemplo`:
    `APP_URL`, `BREVO_API_KEY`, `EMAIL_FROM`, `TOKEN_ENC_KEY` (texto aleatório de 32+ caracteres), `MP_CLIENT_ID`, `MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `MP_ACCESS_TOKEN`, `COMPANY_NAME`, `SUPPORT_EMAIL`, `ADMIN_EMAIL` e `CRON_SECRET` (texto aleatório de 16+ caracteres, para a limpeza diária). Não cadastre `DATABASE_URL`.
 5. Publique. O banco da Netlify é criado sozinho e as migrações da pasta `netlify/database/migrations` rodam no deploy.
-6. **Teste:** crie a conta (marque o aceite dos termos), confirme o e-mail, conecte o Mercado Pago em *Ajustes* (conta de teste), use *Serviços > Usar o modelo da minha profissão*, abra o link da sua página em janela anônima, reserve e pague o sinal. Para a assinatura, abra *Mais > Plano e assinatura*.
+6. **Teste:** crie a conta (marque o aceite dos termos), confirme o e-mail, conecte o Mercado Pago em *Ajustes* (conta de teste), use *Serviços > Usar o modelo da minha profissão*, abra o link da sua página em janela anônima, reserve e pague o sinal. Para a assinatura, abra *Ajustes > Plano e assinatura*.
 
 ## Cobrar o restante
 

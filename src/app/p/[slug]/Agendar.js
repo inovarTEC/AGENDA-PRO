@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { listSlots, book } from '@/server/publico';
 import { brl, hhmm, weekday } from '@/lib/format';
 
-export default function Agendar({ slug, services, depositPct, min, max, days }) {
+export default function Agendar({ slug, services, depositPct, min, max, days, holdMin }) {
   const [sel, setSel] = useState([]);
   const [day, setDay] = useState('');
   const [slots, setSlots] = useState(null);
@@ -67,7 +67,7 @@ export default function Agendar({ slug, services, depositPct, min, max, days }) 
         <div className="row"><span>Sinal agora ({depositPct}%)</span><b>{brl(deposit / 100)}</b></div>
         <div className="row mu"><span>Restante no local</span><span>{brl((total - deposit) / 100)}</span></div></div>
       <button disabled={busy}>{busy ? 'Abrindo o pagamento…' : `Pagar sinal de ${brl(deposit / 100)}`}</button>
-      <p className="mu" style={{ marginTop: 8 }}>Seu horário fica reservado por 30 minutos enquanto você paga. Pagamento por Pix ou cartão no Mercado Pago.</p>
+      <p className="mu" style={{ marginTop: 8 }}>Seu horário fica reservado por {holdMin} minutos enquanto você paga; se o pagamento não for feito nesse prazo, ele é liberado para outras pessoas. Pagamento por Pix ou cartão no Mercado Pago.</p>
       <p className="mu">Seus dados (nome, telefone e e-mail) serão usados só para esta reserva e ficam com o profissional. Veja a <a href="/privacidade">Política de privacidade</a>.</p>
     </>}
     {msg && <p role="alert" style={{ marginTop: 10 }}>{msg}</p>}

@@ -22,7 +22,7 @@ export default function Page() {
     <h2>5. Por quanto tempo</h2>
     <p>Enquanto a conta existir. Reservas expiradas, abandonadas ou canceladas sem pagamento são apagadas após 90 dias. Clientes sem atendimento há mais de 2 anos têm nome, telefone e e-mail removidos (ficam só os valores, sem identificação). Ao excluir a conta, os dados do profissional e dos clientes dele são apagados. Podem restar registros que a lei exija guardar, e cópias de segurança de terceiros por curto período.</p>
     <h2>6. Seus direitos</h2>
-    <p>Você pode pedir confirmação de tratamento, acesso, correção, anonimização ou eliminação, portabilidade e informação sobre compartilhamento, e revogar consentimentos. O profissional pode exportar os dados em Mais &gt; Backup e excluir a conta em Mais &gt; Excluir minha conta.</p>
+    <p>Você pode pedir confirmação de tratamento, acesso, correção, anonimização ou eliminação, portabilidade e informação sobre compartilhamento, e revogar consentimentos. O profissional pode exportar os dados em Ajustes &gt; Backup e excluir a conta em Ajustes &gt; Excluir minha conta.</p>
     <p><b>Se você é cliente de um profissional,</b> peça ao próprio profissional (ele é o controlador); se preferir, escreva para nós e encaminhamos. Para dados de conta de profissional, escreva para {e.email ? <a href={`mailto:${e.email}`}>{e.email}</a> : 'o contato abaixo'}.</p>
     <h2>7. Cookies</h2>
     <p>Usamos apenas cookies essenciais: um para manter você conectado e outro para lembrar o tema visual. Não usamos cookies de publicidade nem de rastreamento.</p>

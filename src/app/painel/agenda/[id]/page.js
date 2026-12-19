@@ -44,7 +44,6 @@ export default async function Page({ params, searchParams }) {
   const vars = { nome: first, data: when, dia: dmy(a.day), hora: a.hm, negocio: p.business, endereco: p.address ? ` Endereço: ${p.address}.` : '', total: brl(total), restante: brl(rest), link: linkFresh ? ` Pague pelo link: ${a.rest_link}` : '', codigo: a.code };
   const msgs = a.phone ? ['confirm', 'remind', ...(rest >= 1 ? ['charge'] : [])].map((k) => [MSG_LABEL[k], renderMsg(templateOf(p, k), vars)]) : [];
   return <>
-    <p><Link href="/painel/agenda">‹ Agenda</Link></p>
     <h1>{a.name}</h1>
     {MSG[sp.m] && <p role={['ocupado', 'dados', 'status', 'tem-pagamento', 'erro-link', 'sem-restante', 'sem-pagamento', 'erro-mp'].includes(sp.m) ? 'alert' : 'status'}>{MSG[sp.m]}</p>}
     <div className="card"><div className="row"><span className="big">{when}</span><span className="pill">{STATUS[a.status]}</span></div>
@@ -84,7 +83,8 @@ export default async function Page({ params, searchParams }) {
       <p className="mu">{a.arr ? `Chegada ${a.arr}` : 'Chegada não registrada'}{a.lef ? ` • Saída ${a.lef}` : ''}{a.mins != null ? ` • ${a.mins} min` : ''}</p>
       <div className="acts"><form action={arrive}><Hidden id={a.id} /><button className="sm sec">Cheguei agora</button></form>
         <form action={leave}><Hidden id={a.id} /><button className="sm sec">Saí agora</button></form>
-        <form action={finishService}><Hidden id={a.id} /><button className="sm">{rest >= 0.01 ? 'Concluir (receber depois)' : 'Concluir atendimento'}</button></form></div></div>}
+        <form action={finishService}><Hidden id={a.id} /><button className="sm">{rest >= 0.01 ? 'Concluir (receber depois)' : 'Concluir atendimento'}</button></form>
+        <Link className="btn sm sec" href="/painel/checklists">📋 Checklist</Link></div></div>}
 
     <div className="card"><div className="acts" style={{ marginTop: 0 }}>
       <Link className="btn sm sec" href={`/painel/agenda/${a.id}/recibo`}>{a.status === 'atendido' && a.paid_on ? 'Recibo' : 'Comprovante'} / PDF</Link>

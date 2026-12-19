@@ -19,13 +19,14 @@ export async function saveProfile(f) {
   const picked = f.getAll('days').map(String), days = [0, 1, 2, 3, 4, 5, 6].filter((d) => picked.includes(String(d)));
   const step = int(f, 'step', 15, 60, 30), pct = int(f, 'pct', 10, 100, 50), tol = int(f, 'tol', 0, 60, 15), full = int(f, 'full', 1, 20, 8);
   const pixType = oneOf(f, 'pix_type', ['telefone', 'cpfcnpj', 'email', 'aleatoria'], ''), pixRaw = text(f, 'pix_key', 80), city = text(f, 'city', 15), allowRest = f.get('allow_rest') === 'on';
+  const hold = Number(oneOf(f, 'hold', ['5', '10', '15', '30'], '10')), emailHold = f.get('email_hold') === 'on';
   const cancelHours = int(f, 'cancel_hours', 0, 72, 3), msgs = ['confirm', 'remind', 'charge'].map((k) => text(f, `msg_${k}`, 300));
   const pixKey = pixRaw ? normalizePixKey(pixType, pixRaw) : '';
   if (pixRaw && !pixKey) back(AJ, 'pix');
   if (business.length < 2 || slug.length < 3 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || !ok(open) || !ok(close) || close <= open || !days.length || ![15, 30, 60].includes(step)) back(AJ, 'dados');
   try {
-    await q('update profiles set business=$2, slug=$3, phone=$4, address=$5, open_min=$6, close_min=$7, days=$8, step_min=$9, deposit_pct=$10, tolerance_min=$11, full_day=$12, pix_key=$13, pix_type=$14, city=$15, allow_rest_online=$16, cancel_hours=$17, msg_confirm=$18, msg_remind=$19, msg_charge=$20 where user_id=$1',
-      [u.id, business, slug, phone, address, open, close, days, step, pct, tol, full, pixKey, pixKey ? pixType : '', city, allowRest, cancelHours, ...msgs]);
+    await q('update profiles set business=$2, slug=$3, phone=$4, address=$5, open_min=$6, close_min=$7, days=$8, step_min=$9, deposit_pct=$10, tolerance_min=$11, full_day=$12, pix_key=$13, pix_type=$14, city=$15, allow_rest_online=$16, cancel_hours=$17, msg_confirm=$18, msg_remind=$19, msg_charge=$20, hold_minutes=$21, email_hold=$22 where user_id=$1',
+      [u.id, business, slug, phone, address, open, close, days, step, pct, tol, full, pixKey, pixKey ? pixType : '', city, allowRest, cancelHours, ...msgs, hold, emailHold]);
   } catch (e) {
     if (e.code === '23505') back(AJ, 'slug');
     throw e;

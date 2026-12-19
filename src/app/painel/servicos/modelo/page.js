@@ -12,7 +12,7 @@ export default async function Page({ searchParams }) {
   await ctx();
   const model = MODELOS[n];
   if (!model) return <>
-    <p><Link href="/painel/servicos">‹ Serviços</Link></p><h1>Modelo da profissão</h1>
+    <h1>Modelo da profissão</h1>
     <p className="mu">Escolha a sua profissão para receber uma lista pronta de serviços, já com duração e folga sugeridas. Você marca o que faz e digita o preço.</p>
     <div className="menu">{Object.entries(MODELOS).map(([k, v]) => <Link key={k} href={`/painel/servicos/modelo?n=${k}`}><span>{v.nome}</span><span>›</span></Link>)}</div></>;
   return <>

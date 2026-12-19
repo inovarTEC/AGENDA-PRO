@@ -2,7 +2,7 @@
 // Sem dependência do Next: recebe q (consulta) e tx (transação) para poder ser testado com um banco de verdade.
 import { randomInt } from 'node:crypto';
 
-export const HOLD_MIN = 30;          // tempo que o horário fica preso aguardando o pagamento
+export const HOLD_MIN = 10;          // padrão: tempo que o horário fica preso aguardando o pagamento (cada profissional ajusta em Ajustes)
 export const REST_LINK_MIN = 120;   // validade do link de pagamento do restante
 export const LEAD_MIN = 30;          // não aceita horário que começa em menos de 30 min
 export const WINDOW_DAYS = 30;       // até quantos dias à frente o cliente pode marcar
@@ -70,7 +70,7 @@ export function makeAgenda({ q, tx }) {
     return freeSlots(q, prof, day, c.dur, c.buffer);
   }
 
-  // Cria a reserva presa por HOLD_MIN minutos. Dois clientes nunca ficam com o mesmo horário.
+  // Cria a reserva presa por prof.hold_minutes (padrão HOLD_MIN) minutos. Dois clientes nunca ficam com o mesmo horário.
   async function reserve(prof, d) {
     const c = await quote(q, prof.user_id, prof.deposit_pct, d.ids);
     if (c.deposit < MIN_DEPOSIT_CENTS) throw new BookError('sinal_minimo', 'O sinal mínimo é R$ 1,00. Peça ao profissional para ajustar os preços.');
@@ -89,7 +89,7 @@ export function makeAgenda({ q, tx }) {
       else [cl] = await run('insert into clients (user_id,name,phone,email) values ($1,$2,$3,$4) returning id', [prof.user_id, d.client.name, d.client.phone, d.client.email]);
       const [a] = await run(`insert into appointments (user_id, client_id, starts_at, ends_at, amount, status, code, deposit_pct, deposit_amount, hold_expires_at)
         values ($1, $2, $3::date + make_interval(mins => $4::int), $3::date + make_interval(mins => $5::int), $6, 'aguardando', $7, $8, $9, now() + make_interval(mins => $10::int)) returning id`,
-      [prof.user_id, cl.id, d.day, d.start, end, c.total / 100, code, prof.deposit_pct, c.deposit / 100, HOLD_MIN]);
+      [prof.user_id, cl.id, d.day, d.start, end, c.total / 100, code, prof.deposit_pct, c.deposit / 100, prof.hold_minutes || HOLD_MIN]);
       for (const it of c.items) await run('insert into appointment_items (user_id, appointment_id, description, amount) values ($1,$2,$3,$4)', [prof.user_id, a.id, it.name, it.cents / 100]);
       return { id: Number(a.id), code, depositCents: c.deposit, totalCents: c.total, items: c.items };
     });
@@ -177,6 +177,9 @@ export function makeAgenda({ q, tx }) {
     });
   }
 
+  // Horários livres para uma duração qualquer (agendamento manual do profissional): mesma grade que o cliente vê.
+  const slotsFor = (prof, day, dur, buffer) => freeSlots(q, prof, day, dur, buffer);
+
   // Libera o horário quando a cobrança não pôde ser criada.
   const abandon = (userId, id) => q("update appointments set status='cancelado' where user_id=$1 and id=$2 and status='aguardando'", [userId, id]);
 
@@ -229,5 +232,5 @@ export function makeAgenda({ q, tx }) {
     });
   }
 
-  return { quote: (userId, pct, ids) => quote(q, userId, pct, ids), slots, reserve, abandon, confirm, confirmRest, addManual, move, clientCancel, clientSlots, clientReschedule };
+  return { quote: (userId, pct, ids) => quote(q, userId, pct, ids), slots, reserve, abandon, confirm, confirmRest, addManual, move, clientCancel, clientSlots, clientReschedule, slotsFor };
 }

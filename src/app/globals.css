@@ -89,3 +89,5 @@ nav a.on{background:var(--as);color:var(--ac)}
 .foot a{color:var(--mu);font-weight:600;margin:0 6px}
 .price{font-size:calc(26px*var(--fs));font-weight:900}
 .bar.warn i{background:var(--wr)}.bar.full i{background:var(--er)}
+.back{font-weight:800;text-decoration:none;color:var(--tx);padding:7px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--ph)}
+.gear{font-size:calc(22px*var(--fs));text-decoration:none;padding:2px 8px;line-height:1}

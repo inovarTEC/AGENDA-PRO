@@ -10,7 +10,6 @@ export default async function Page({ searchParams }) {
   const { m } = await searchParams;
   await ctx();
   return <>
-    <p><Link href="/painel/mais">‹ Mais</Link></p>
     <h1>Excluir minha conta</h1>
     {MSG[m] && <p role="alert">{MSG[m]}</p>}
     <div className="card e"><p><b>Isto não tem volta.</b> Serão apagados: seu cadastro, página de reservas, serviços, clientes, atendimentos, pagamentos registrados, ganhos e gastos, checklists e a conexão com o Mercado Pago. Se houver assinatura ativa, ela é cancelada.</p>

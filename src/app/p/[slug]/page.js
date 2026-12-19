@@ -25,8 +25,8 @@ export default async function Page({ params }) {
     {!p.mp || !services.length
       ? <div className="card"><p style={{ margin: 0 }}>A agenda online deste profissional ainda não está disponível.{p.phone ? ' Fale direto pelo telefone acima.' : ''}</p></div>
       : <>
-        <p className="mu">Atende {p.days.map(Number).map((d) => DOW_SHORT[d]).join(', ')}. Para garantir o horário, você paga {p.deposit_pct}% agora pelo Mercado Pago e o restante no local. Tolerância de atraso: {p.tolerance_min} minutos. Cancelar ou remarcar sem perder o sinal: até {p.cancel_hours}h antes do horário; depois disso, o sinal fica com o profissional.</p>
-        <Agendar slug={p.slug} depositPct={p.deposit_pct} min={today} max={addDays(today, WINDOW_DAYS)} days={p.days.map(Number)}
+        <p className="mu">Atende {p.days.map(Number).map((d) => DOW_SHORT[d]).join(', ')}. Para garantir o horário, você paga {p.deposit_pct}% agora pelo Mercado Pago e o restante no local. O horário fica reservado por {p.hold_minutes} minutos enquanto você paga. Tolerância de atraso: {p.tolerance_min} minutos. Cancelar ou remarcar sem perder o sinal: até {p.cancel_hours}h antes do horário; depois disso, o sinal fica com o profissional.</p>
+        <Agendar slug={p.slug} depositPct={p.deposit_pct} holdMin={p.hold_minutes} min={today} max={addDays(today, WINDOW_DAYS)} days={p.days.map(Number)}
           services={services.map((s) => ({ id: Number(s.id), name: s.name, price: Number(s.price), duration: Number(s.duration_min) }))} />
       </>}
     <Rodape />

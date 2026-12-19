@@ -21,7 +21,6 @@ export default async function Page({ params, searchParams }) {
     from appointments a where a.user_id=$1 and a.client_id=$2 and a.status not in ('expirado') and not (a.status='aguardando' and (a.hold_expires_at is null or a.hold_expires_at <= now())) order by a.starts_at desc limit 100`, [u.id, id]);
   const paid = hist.reduce((s, h) => s + Number(h.paid), 0), due = hist.filter((h) => h.status === 'atendido' && !h.settled).reduce((s, h) => s + Math.max(0, Number(h.amount) - Number(h.paid)), 0);
   return <>
-    <p><Link href="/painel/clientes">‹ Clientes</Link></p>
     <h1>{c.name}</h1>
     {sp.m === 'ok' && <p role="status">Salvo.</p>}{sp.m === 'dados' && <p role="alert">Informe o nome.</p>}
     <div className="kpi"><div className="card"><span className="mu">Já pagou</span><b className="big pos">{brl(paid)}</b></div><div className="card"><span className="mu">A receber</span><b className="big">{brl(due)}</b></div></div>

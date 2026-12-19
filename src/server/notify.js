@@ -40,3 +40,19 @@ export async function notifyChange(id, what, old) {
     await send(a.uemail, `Cliente ${what}: ${a.name}`, `${body}${a.phone ? `<p>Telefone: ${esc(a.phone)}</p>` : ''}`);
   } catch (e) { console.error('e-mail da mudança', e); }
 }
+
+// Logo após reservar: avisa o cliente que o horário será liberado se o sinal não for pago a tempo, com o link de pagamento.
+export async function notifyHold(id, payLink) {
+  try {
+    const [a] = await q(`select a.code, a.deposit_amount, to_char(a.starts_at,'YYYY-MM-DD') as day, to_char(a.starts_at,'HH24:MI') as hm, c.name, c.email, p.business, p.slug, p.hold_minutes, u.email as uemail,
+        coalesce((select string_agg(i.description, ' + ' order by i.id) from appointment_items i where i.appointment_id=a.id), '') as services
+      from appointments a join clients c on c.id=a.client_id join profiles p on p.user_id=a.user_id join users u on u.id=a.user_id where a.id=$1 and a.status='aguardando'`, [id]);
+    if (!a || !a.email) return;
+    const when = `${DOW[weekday(a.day)]}, ${dmy(a.day)} às ${a.hm}`;
+    await send(a.email, `Pague o sinal para garantir seu horário: ${a.business}`,
+      `<p>Olá, ${esc(a.name)}! Seu horário está <b>reservado por ${Number(a.hold_minutes)} minutos</b>.</p><p><b>${esc(a.services)}</b><br>${esc(when)}<br>${esc(a.business)}</p>
+       <p>Para garantir, pague o sinal de <b>${brl(a.deposit_amount)}</b>. Se o pagamento não for feito em ${Number(a.hold_minutes)} minutos, o horário será liberado para outras pessoas.</p>
+       <p><a href="${esc(payLink)}">Pagar o sinal agora</a></p><p class="mu">Reserva: <a href="${process.env.APP_URL}/p/${esc(a.slug)}/reserva/${esc(a.code)}">acompanhar</a> • código ${esc(a.code)}</p>`,
+      { fromName: a.business, replyTo: a.uemail });
+  } catch (e) { console.error('e-mail da espera', e); }
+}

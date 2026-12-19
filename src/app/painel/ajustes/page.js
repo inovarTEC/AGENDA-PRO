@@ -3,7 +3,9 @@ import { q } from '@/server/db';
 import { ctx } from '@/server/perfil';
 import { hhmm, DOW_SHORT } from '@/lib/format';
 import { saveProfile, disconnectMp } from '@/server/painel';
+import Link from 'next/link';
 import { setTheme } from '@/server/gestao';
+import { signOut } from '@/server/actions';
 import { MSG_DEFAULT, MSG_LABEL, MSG_FIELDS } from '@/lib/mensagens';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +25,14 @@ export default async function Page({ searchParams }) {
   const link = `${process.env.APP_URL ?? ''}/p/${p.slug}`, msg = MSG[m];
   return <>
     <h1>Ajustes</h1>
+    <div className="menu">
+      <Link href="/painel/servicos"><span>✂️ Serviços e preços</span><span>›</span></Link>
+      <Link href="/painel/plano"><span>⭐ Plano e assinatura</span><span>›</span></Link>
+      <Link href="/painel/backup"><span>💾 Backup dos dados</span><span>›</span></Link>
+      <Link href="/termos"><span>📄 Termos de uso</span><span>›</span></Link>
+      <Link href="/privacidade"><span>🔒 Política de privacidade</span><span>›</span></Link>
+      <Link href="/painel/conta"><span>🗑️ Excluir minha conta</span><span>›</span></Link>
+    </div>
     {msg && <p role={msg[0]}>{msg[1]}</p>}
     <div className="card"><p className="ct">Link para seus clientes</p>
       <p className="link">{link}</p><p className="mu" style={{ margin: 0 }}>Coloque no Instagram e no WhatsApp. O cliente escolhe o serviço, o horário e paga o sinal.</p></div>
@@ -47,6 +57,9 @@ export default async function Page({ searchParams }) {
       <label>Sinal (% do total)<input name="pct" type="number" min="10" max="100" required defaultValue={p.deposit_pct} /></label>
       <label>Tolerância de atraso do cliente (min)<input name="tol" type="number" min="0" max="60" required defaultValue={p.tolerance_min} /></label>
       <p className="mu">Passada a tolerância, você pode marcar “Faltou” e o sinal fica com você.</p>
+      <label>Tempo para o cliente pagar o sinal<select name="hold" defaultValue={String(p.hold_minutes)}><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="30">30 minutos</option></select></label>
+      <p className="mu">Se o sinal não for pago nesse tempo, o horário volta a ficar livre sozinho. O link de pagamento vence junto.</p>
+      <label><input type="checkbox" name="email_hold" defaultChecked={p.email_hold} />Avisar o cliente por e-mail, na hora da reserva, que o horário será liberado se ele não pagar</label>
       <label>Prazo para o cliente cancelar ou remarcar sozinho (horas antes)<input name="cancel_hours" type="number" min="0" max="72" required defaultValue={p.cancel_hours} /></label>
       <p className="mu">Dentro do prazo, o cliente cancela ou remarca pelo link da reserva e você devolve o sinal se for o caso. Depois do prazo, o sinal fica com você e quem decide é você. O prazo aparece para o cliente antes de pagar.</p>
       <label>Dia cheio na agenda (atendimentos)<input name="full" type="number" min="1" max="20" required defaultValue={p.full_day} /></label></div>
@@ -62,5 +75,6 @@ export default async function Page({ searchParams }) {
     <button>Salvar ajustes</button></form>
     <form action={setTheme} className="card" style={{ marginTop: 12 }}><p className="ct">Visual</p>
       <label>Tema<select name="theme" defaultValue={theme}><option value="executivo">Executivo (claro)</option><option value="noturno">Noturno (escuro)</option><option value="facil">Fácil de ler (letra maior)</option></select></label><button className="sec">Aplicar</button></form>
+    <form action={signOut} style={{ marginTop: 12 }}><button className="dg">Sair do aplicativo</button></form>
   </>;
 }
