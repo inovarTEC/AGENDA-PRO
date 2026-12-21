@@ -1,9 +1,13 @@
 import Link from 'next/link';
 import { brl, waLink } from '@/lib/format';
 import { cancelAppointment, markNoShow, receiveRest, refundDeposit, verifyPayment } from '@/server/painel';
+import { archiveAppointment, unarchiveAppointment } from '@/server/gestao';
 
 const LABEL = { aguardando: '⏳ Aguardando o sinal', agendado: 'Agendado', andamento: '🔧 Em andamento', atendido: 'Atendido', conflito: '⚠️ Pago, horário perdido', cancelado: 'Cancelado', nao: 'Faltou' };
 const Hidden = ({ id }) => <input type="hidden" name="id" value={id} />;
+
+// Pode sair da tela: já resolvido (pago, falta ou cancelado sem sinal a devolver). Ocultar não apaga nada: o atendimento continua no Resultado.
+export const isHideable = (a) => !a.archived && ((a.status === 'atendido' && a.settled) || a.status === 'nao' || (a.status === 'cancelado' && !a.has_mp));
 
 // Cartão de atendimento da Agenda e do Início. Toque no nome para abrir os detalhes.
 export default function ApptCard({ a }) {
@@ -27,6 +31,8 @@ export default function ApptCard({ a }) {
       {['agendado', 'andamento'].includes(a.status) && <form action={markNoShow}><Hidden id={a.id} /><button className="sm sec">Faltou</button></form>}
       {a.status === 'aguardando' && <form action={verifyPayment}><Hidden id={a.id} /><button className="sm sec">Verificar pagamento</button></form>}
       {(a.status === 'conflito' || (a.status === 'cancelado' && a.has_sinal)) && <form action={refundDeposit}><Hidden id={a.id} /><button className="sm">Sinal devolvido</button></form>}
+      {isHideable(a) && <form action={archiveAppointment}><Hidden id={a.id} /><button className="sm sec">Ocultar</button></form>}
+      {a.archived && <form action={unarchiveAppointment}><Hidden id={a.id} /><button className="sm">Mostrar de novo</button></form>}
       {['aguardando', 'agendado', 'conflito'].includes(a.status) && <form action={cancelAppointment}><Hidden id={a.id} /><button className="sm dg">Cancelar</button></form>}
     </div></div>;
 }

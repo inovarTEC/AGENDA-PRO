@@ -6,6 +6,7 @@ import { saveProfile, disconnectMp } from '@/server/painel';
 import Link from 'next/link';
 import { setTheme } from '@/server/gestao';
 import { signOut } from '@/server/actions';
+import CopyButton from '@/components/CopyButton';
 import { MSG_DEFAULT, MSG_LABEL, MSG_FIELDS } from '@/lib/mensagens';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,7 @@ export default async function Page({ searchParams }) {
   return <>
     <h1>Ajustes</h1>
     <div className="menu">
-      <Link href="/painel/servicos"><span>✂️ Serviços e preços</span><span>›</span></Link>
+      <Link href="/painel/servicos"><span>🏷️ Serviços e preços</span><span>›</span></Link>
       <Link href="/painel/plano"><span>⭐ Plano e assinatura</span><span>›</span></Link>
       <Link href="/painel/backup"><span>💾 Backup dos dados</span><span>›</span></Link>
       <Link href="/termos"><span>📄 Termos de uso</span><span>›</span></Link>
@@ -35,7 +36,9 @@ export default async function Page({ searchParams }) {
     </div>
     {msg && <p role={msg[0]}>{msg[1]}</p>}
     <div className="card"><p className="ct">Link para seus clientes</p>
-      <p className="link">{link}</p><p className="mu" style={{ margin: 0 }}>Coloque no Instagram e no WhatsApp. O cliente escolhe o serviço, o horário e paga o sinal.</p></div>
+      <p className="link">{link}</p>
+      <div className="acts" style={{ marginTop: 0 }}><CopyButton text={link} label="Copiar link" /><a className="btn sm sec" href={`https://wa.me/?text=${encodeURIComponent(`Agende seu horário: ${link}`)}`}>Compartilhar no WhatsApp</a></div>
+      <p className="mu" style={{ margin: '10px 0 0' }}>Coloque no Instagram e no WhatsApp. O cliente escolhe o serviço, o horário e paga o sinal.</p></div>
     <div className="card"><p className="ct">Mercado Pago</p>
       {mp ? <><p><span className="pill">✅ Conectado</span></p><p className="mu">O sinal de cada reserva cai direto na sua conta. A tarifa do Mercado Pago é descontada do que você recebe.</p>
         <form action={disconnectMp}><button className="sec">Desconectar</button></form></>

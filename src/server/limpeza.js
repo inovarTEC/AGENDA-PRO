@@ -11,7 +11,7 @@ export async function limpar() {
   // Clientes que ficaram sem nenhum atendimento.
   out.clientes_sem_atendimento = await n('delete from clients c where not exists (select 1 from appointments a where a.client_id=c.id)');
   // Clientes sem atendimento há mais de 2 anos: tira os dados pessoais e mantém só os valores.
-  out.clientes_anonimizados = await n(`update clients set name='Cliente removido', phone='', email='' where (phone <> '' or email <> '' or name <> 'Cliente removido')
+  out.clientes_anonimizados = await n(`update clients set name='Cliente removido', phone='', email='', removed_at=coalesce(removed_at, now()) where (phone <> '' or email <> '' or name <> 'Cliente removido')
       and not exists (select 1 from appointments a where a.client_id=clients.id and a.starts_at > now() - interval '730 days')`);
   // Registros técnicos vencidos.
   out.tecnicos = (await n("delete from attempts where created_at < now() - interval '1 day'"))

@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function Page({ searchParams }) {
   const { m } = await searchParams;
   if (await currentUser()) redirect('/painel');
-  return <main className="tab"><div className="hero"><h1>✂️ Agenda Pro</h1>
+  return <main className="tab"><div className="hero"><h1>Agenda Pro</h1>
     <p>Sua agenda online com sinal pelo Mercado Pago: o cliente escolhe o horário, paga o sinal e a reserva se confirma sozinha.</p></div>
     {m === 'conta-excluida' && <p role="status">Sua conta e seus dados foram excluídos.</p>}
     <Link className="btn" href="/cadastro">Começar com {PLAN.trialDays} dias grátis</Link><Link className="btn sec" href="/entrar">Entrar</Link>

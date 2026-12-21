@@ -103,10 +103,26 @@ export async function finishService(f) {
   });
   back(detail(aid), 'concluido');
 }
+// Ocultar da agenda (não apaga nada: continua no Resultado). Só o que já está resolvido: pago, falta ou cancelado sem sinal a devolver.
+const NO_MP_PENDING = "not exists (select 1 from payments x where x.appointment_id=appointments.id and x.status='aprovado' and x.method='mercadopago')";
+const HIDEABLE = `((status='atendido' and paid_on is not null) or status='nao' or (status='cancelado' and ${NO_MP_PENDING}))`;
 export async function archiveAppointment(f) {
   const { u } = await ctx();
-  await q("update appointments set archived=true where user_id=$1 and id=$2 and status='atendido' and paid_on is not null", [u.id, id(f)]);
+  await q(`update appointments set archived=true where user_id=$1 and id=$2 and not archived and ${HIDEABLE}`, [u.id, id(f)]);
   back(AG, 'arquivado');
+}
+export async function unarchiveAppointment(f) {
+  const { u } = await ctx();
+  await q('update appointments set archived=false where user_id=$1 and id=$2 and archived', [u.id, id(f)]);
+  back(`${AG}?f=ocultos`, 'mostrado');
+}
+// "Limpar tela": oculta de uma vez os atendidos já pagos, ou as faltas e cancelamentos já resolvidos.
+export async function hideMany(f) {
+  const { u } = await ctx(), scope = oneOf(f, 'scope', ['atendidos', 'nao'], '');
+  if (!scope) back(AG);
+  const cond = scope === 'atendidos' ? "status='atendido' and paid_on is not null" : `(status='nao' or (status='cancelado' and ${NO_MP_PENDING}))`;
+  await q(`update appointments set archived=true where user_id=$1 and not archived and ${cond}`, [u.id]);
+  back(`${AG}?f=${scope}`, 'limpo');
 }
 // Só apaga se não houver pagamento registrado (senão o faturamento mudaria). Nesse caso use Arquivar ou Cancelar.
 export async function deleteAppointment(f) {
@@ -121,6 +137,20 @@ export async function saveClient(f) {
   if (!cid || name.length < 2) back(`${CL}/${cid}`, 'dados');
   await q('update clients set name=$3, phone=$4, email=$5 where user_id=$1 and id=$2', [u.id, cid, name, phone, email]);
   back(`${CL}/${cid}`, 'ok');
+}
+
+// Remove só o contato (nome, telefone e e-mail). Atendimentos e pagamentos ficam no histórico e nas somas do Resultado.
+// Bloqueia enquanto houver algo em aberto: reserva marcada, valor a receber ou sinal a devolver.
+export async function removeClient(f) {
+  const { u } = await ctx(), cid = id(f), to = `${CL}/${cid}`;
+  if (!cid) back(CL);
+  if (f.get('confirm') !== 'on') back(to, 'confirmar');
+  const [open] = await q(`select 1 as x from appointments a where a.user_id=$1 and a.client_id=$2 and (
+      a.status in ('agendado','andamento','conflito') or (a.status='aguardando' and a.hold_expires_at > now()) or (a.status='atendido' and a.paid_on is null)
+      or (a.status='cancelado' and exists (select 1 from payments x where x.appointment_id=a.id and x.status='aprovado' and x.method='mercadopago'))) limit 1`, [u.id, cid]);
+  if (open) back(to, 'em-aberto');
+  const r = await q("update clients set name='Cliente removido', phone='', email='', removed_at=now() where user_id=$1 and id=$2 and removed_at is null returning id", [u.id, cid]);
+  back(CL, r.length ? 'removido' : 'dados');
 }
 
 // ---------- ganhos e gastos lançados

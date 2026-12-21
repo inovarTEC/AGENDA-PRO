@@ -12,7 +12,7 @@ export default async function Page({ searchParams }) {
   const { u, p } = await ctx();
   const [services, clients] = await Promise.all([
     q('select id, name, price, duration_min from services where user_id=$1 and active order by id', [u.id]),
-    q('select id, name, phone from clients where user_id=$1 order by lower(name) limit 500', [u.id]),
+    q('select id, name, phone from clients where user_id=$1 and removed_at is null order by lower(name) limit 500', [u.id]),
   ]);
   return <>
     <h1>Novo atendimento</h1>

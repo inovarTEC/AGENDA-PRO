@@ -7,7 +7,7 @@ import { parentOf } from '@/lib/navegacao';
 export default function Topo() {
   const path = usePathname(), parent = parentOf(path);
   return <header className="hd">
-    {parent ? <Link href={parent} className="back">‹ Voltar</Link> : <h1>✂️ Agenda Pro</h1>}
+    {parent ? <Link href={parent} className="back">‹ Voltar</Link> : <h1>Agenda Pro</h1>}
     {path === '/painel' ? <Link href="/painel/ajustes" className="gear" aria-label="Ajustes">⚙️</Link> : <span />}
   </header>;
 }

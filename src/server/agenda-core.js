@@ -111,7 +111,7 @@ export function makeAgenda({ q, tx }) {
       const [t] = await run(`select ($1::date + make_interval(mins => $2::int))::text as s, ($1::date + make_interval(mins => $3::int))::text as e`, [d.day, d.start, end]);
       if (!d.force && await overlaps(run, prof.user_id, t.s, t.e)) throw new BookError('horario_ocupado', 'Já existe um atendimento neste horário.');
       let clientId = d.client.id ? Number(d.client.id) : 0;
-      if (clientId) { const [c] = await run('select id from clients where user_id=$1 and id=$2', [prof.user_id, clientId]); if (!c) throw new BookError('cliente', 'Cliente não encontrado.'); }
+      if (clientId) { const [c] = await run('select id from clients where user_id=$1 and id=$2 and removed_at is null', [prof.user_id, clientId]); if (!c) throw new BookError('cliente', 'Cliente não encontrado.'); }
       else {
         const [c] = await run(`select id from clients where user_id=$1 and ((phone <> '' and phone=$2) or (email <> '' and lower(email)=lower($3))) order by id limit 1`, [prof.user_id, d.client.phone ?? '', d.client.email ?? '']);
         clientId = c ? Number(c.id) : Number((await run('insert into clients (user_id,name,phone,email) values ($1,$2,$3,$4) returning id', [prof.user_id, d.client.name, d.client.phone ?? '', d.client.email ?? '']))[0].id);

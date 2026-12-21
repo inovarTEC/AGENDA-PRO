@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { q } from '@/server/db';
 import { ctx } from '@/server/perfil';
-import { saveClient } from '@/server/gestao';
+import { saveClient, removeClient } from '@/server/gestao';
 import { brl, dmy, waLink } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,7 @@ export default async function Page({ params, searchParams }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const { u } = await ctx();
   if (!/^\d{1,15}$/.test(id)) notFound();
-  const [c] = await q('select id, name, phone, email from clients where user_id=$1 and id=$2', [u.id, id]);
+  const [c] = await q('select id, name, phone, email from clients where user_id=$1 and id=$2 and removed_at is null', [u.id, id]);
   if (!c) notFound();
   const hist = await q(`select a.id, a.status, a.amount, to_char(a.starts_at,'YYYY-MM-DD') as day, to_char(a.starts_at,'HH24:MI') as hm,
       coalesce((select sum(x.amount) from payments x where x.appointment_id=a.id and x.status='aprovado'),0) as paid, a.paid_on is not null as settled,
@@ -22,7 +22,7 @@ export default async function Page({ params, searchParams }) {
   const paid = hist.reduce((s, h) => s + Number(h.paid), 0), due = hist.filter((h) => h.status === 'atendido' && !h.settled).reduce((s, h) => s + Math.max(0, Number(h.amount) - Number(h.paid)), 0);
   return <>
     <h1>{c.name}</h1>
-    {sp.m === 'ok' && <p role="status">Salvo.</p>}{sp.m === 'dados' && <p role="alert">Informe o nome.</p>}
+    {sp.m === 'ok' && <p role="status">Salvo.</p>}{sp.m === 'dados' && <p role="alert">Informe o nome.</p>}{sp.m === 'confirmar' && <p role="alert">Marque a confirmação para remover o cliente.</p>}{sp.m === 'em-aberto' && <p role="alert">Este cliente tem algo em aberto (reserva marcada, valor a receber ou sinal a devolver). Resolva antes de remover.</p>}
     <div className="kpi"><div className="card"><span className="mu">Já pagou</span><b className="big pos">{brl(paid)}</b></div><div className="card"><span className="mu">A receber</span><b className="big">{brl(due)}</b></div></div>
     <p className="mu">Cancelou {hist.filter((h) => h.status === 'cancelado').length} vez(es) • Faltou {hist.filter((h) => h.status === 'nao').length} vez(es)</p>
     <div className="acts" style={{ marginBottom: 12 }}>{c.phone && <><a className="btn sm sec" href={`tel:+55${c.phone}`}>Ligar</a><a className="btn sm sec" href={waLink(c.phone, `Olá, ${c.name}!`)}>WhatsApp</a></>}
@@ -35,5 +35,8 @@ export default async function Page({ params, searchParams }) {
       <label>Nome<input name="name" required maxLength={80} defaultValue={c.name} /></label>
       <div className="g2"><label>Telefone<input name="phone" inputMode="tel" maxLength={20} defaultValue={c.phone} /></label><label>E-mail<input name="email" type="email" maxLength={200} defaultValue={c.email} /></label></div>
       <button>Salvar</button></form>
+    <details><summary><span>Remover cliente</span></summary>
+      <p className="mu">Remove só o contato (nome, telefone e e-mail). Os atendimentos e os valores continuam no histórico e nas somas do mês e do ano, como “Cliente removido”. Não tem volta.</p>
+      <form action={removeClient}><input type="hidden" name="id" value={c.id} /><label><input type="checkbox" name="confirm" />Entendo que o contato será apagado</label><button className="dg">Remover cliente</button></form></details>
   </>;
 }

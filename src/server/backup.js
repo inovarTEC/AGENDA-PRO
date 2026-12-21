@@ -18,7 +18,7 @@ export async function snapshot(userId) {
     app: 'agenda-pro', version: 1, created: new Date().toISOString(),
     data: {
       services: await run('select id, name, price::text as price, duration_min, buffer_min, active from services where user_id=$1 order by id'),
-      clients: await run('select id, name, phone, email from clients where user_id=$1 order by id'),
+      clients: await run('select id, name, phone, email, (removed_at is not null) as removed from clients where user_id=$1 order by id'),
       appointments,
       items: (await run('select id, appointment_id, description, amount::text as amount, kind, charge from appointment_items where user_id=$1 order by id')).filter((i) => ids.has(String(i.appointment_id))),
       payments: (await run('select id, appointment_id, kind, amount::text as amount, method, mp_payment_id, status, paid_at::text as paid_at from payments where user_id=$1 order by id')).filter((p) => ids.has(String(p.appointment_id))),
@@ -73,7 +73,7 @@ export function validate(o) {
   if (o?.version !== 1 || !d || typeof d !== 'object') bad();
   const out = {
     services: rows('services', d, (r) => ({ name: str(r.name, 60, false), price: num(r.price, 1, 5000), duration_min: int(r.duration_min, 5, 480), buffer_min: int(r.buffer_min, 0, 120), active: bool(r.active) })),
-    clients: rows('clients', d, (r) => ({ id: rid(r.id), name: str(r.name, 80, false), phone: str(r.phone ?? '', 20), email: str(r.email ?? '', 200) })),
+    clients: rows('clients', d, (r) => ({ id: rid(r.id), name: str(r.name, 80, false), phone: str(r.phone ?? '', 20), email: str(r.email ?? '', 200), removed: r.removed === true })),
     appointments: rows('appointments', d, (r) => ({
       id: rid(r.id), client_id: rid(r.client_id), starts_at: ts(r.starts_at), ends_at: ts(r.ends_at), amount: num(r.amount, 0, 1e7), status: one(r.status, STATUS), paid_on: opt(day)(r.paid_on),
       code: str(r.code, 20, false), deposit_pct: int(r.deposit_pct, 0, 100), deposit_amount: num(r.deposit_amount, 0, 1e7), arrived_at: opt(ts)(r.arrived_at), left_at: opt(ts)(r.left_at), archived: bool(r.archived ?? false) })),
@@ -93,7 +93,7 @@ export function replaceAll(userId, v) {
     for (const t of ['appointments', 'clients', 'services', 'entries', 'checklists']) await run(`delete from ${t} where user_id=$1`, [userId]);
     for (const s of v.services) await run('insert into services (user_id,name,price,duration_min,buffer_min,active) values ($1,$2,$3,$4,$5,$6)', [userId, s.name, s.price, s.duration_min, s.buffer_min, s.active]);
     const cid = new Map(), aid = new Map(), lid = new Map();
-    for (const c of v.clients) cid.set(c.id, (await run('insert into clients (user_id,name,phone,email) values ($1,$2,$3,$4) returning id', [userId, c.name, c.phone, c.email]))[0].id);
+    for (const c of v.clients) cid.set(c.id, (await run('insert into clients (user_id,name,phone,email,removed_at) values ($1,$2,$3,$4,case when $5 then now() else null end) returning id', [userId, c.name, c.phone, c.email, c.removed]))[0].id);
     for (const a of v.appointments) {
       if (!cid.has(a.client_id)) continue;
       let code = a.code;

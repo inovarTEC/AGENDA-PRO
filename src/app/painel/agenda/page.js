@@ -3,7 +3,8 @@ import { q } from '@/server/db';
 import { ctx } from '@/server/perfil';
 import { nowIn, validDay } from '@/server/agenda-core';
 import { listAppointments } from '@/server/lista';
-import ApptCard from '@/components/ApptCard';
+import ApptCard, { isHideable } from '@/components/ApptCard';
+import { hideMany } from '@/server/gestao';
 import { dayLabel, mondayOf, plusDays, addMonths, validMonth, monthName, daysInMonth, weekday } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -11,9 +12,9 @@ export const dynamic = 'force-dynamic';
 const MSG = {
   cancelado: 'Atendimento cancelado.', faltou: 'Marcado como falta. O sinal fica com você.', recebido: 'Restante registrado e atendimento fechado.',
   devolvido: 'Sinal marcado como devolvido.', verificado: 'Pagamento encontrado e reserva confirmada.', 'sem-pagamento': 'Ainda não encontramos o pagamento desta reserva.',
-  'erro-mp': 'Não foi possível consultar o Mercado Pago agora.', arquivado: 'Atendimento arquivado: sai da agenda e continua no faturamento.', excluido: 'Atendimento excluído.',
+  'erro-mp': 'Não foi possível consultar o Mercado Pago agora.', arquivado: 'Atendimento oculto da agenda. Ele continua no Resultado.', limpo: 'Tela limpa: os atendimentos foram ocultados e continuam no Resultado.', mostrado: 'Atendimento de volta na agenda.', excluido: 'Atendimento excluído.',
 };
-const FILTERS = [['hoje', 'Hoje'], ['proximos', 'Próximos'], ['atendidos', 'Atendidos'], ['nao', 'Não atendidos'], ['areceber', 'A receber'], ['atencao', 'Atenção']];
+const FILTERS = [['hoje', 'Hoje'], ['proximos', 'Próximos'], ['atendidos', 'Atendidos'], ['nao', 'Não atendidos'], ['areceber', 'A receber'], ['atencao', 'Atenção'], ['ocultos', 'Ocultos']];
 const LIVE = ['agendado', 'andamento', 'atendido', 'aguardando'];
 
 function pick(f, rows, today, d) {
@@ -24,6 +25,7 @@ function pick(f, rows, today, d) {
     case 'nao': return rows.filter((a) => ['nao', 'cancelado'].includes(a.status) || (['agendado', 'andamento'].includes(a.status) && a.day < today));
     case 'areceber': return rows.filter((a) => a.status === 'atendido' && !a.settled);
     case 'atencao': return rows.filter((a) => ['conflito', 'aguardando'].includes(a.status) || (a.status === 'cancelado' && a.has_sinal));
+    case 'ocultos': return rows;
     case 'dia': return rows.filter((a) => a.day === d);
     default: return [];
   }
@@ -39,11 +41,14 @@ export default async function Page({ searchParams }) {
   const head = <><div className="row"><h1>Agenda</h1><Link className="btn sm" href="/painel/agenda/novo">+ Novo</Link></div>{MSG[sp.m] && <p role="status">{MSG[sp.m]}</p>}{Tabs}</>;
 
   if (v === 'lista') {
-    const rows = await listAppointments(u.id, plusDays(today, -60), plusDays(today, 90));
-    const f = [...FILTERS.map((x) => x[0]), 'dia'].includes(sp.f) ? sp.f : 'hoje', d = validDay(sp.d) ? sp.d : today;
+    const [rows0, hidden] = await Promise.all([listAppointments(u.id, plusDays(today, -60), plusDays(today, 90)), listAppointments(u.id, plusDays(today, -3650), plusDays(today, 90), { archived: true })]);
+    const f0 = [...FILTERS.map((x) => x[0]), 'dia'].includes(sp.f) ? sp.f : 'hoje', rows = f0 === 'ocultos' ? hidden : rows0;
+    const f = f0, d = validDay(sp.d) ? sp.d : today;
     const list = pick(f, rows, today, d), dayName = FILTERS.find((x) => x[0] === f)?.[1];
     return <>{head}
-      <div className="chips">{FILTERS.map(([k, l]) => <Link key={k} className={f === k ? 'on' : ''} href={`/painel/agenda?f=${k}`}>{l} {pick(k, rows, today, d).length}</Link>)}</div>
+      <div className="chips">{FILTERS.map(([k, l]) => <Link key={k} className={f === k ? 'on' : ''} href={`/painel/agenda?f=${k}`}>{l} {k === 'ocultos' ? hidden.length : pick(k, rows, today, d).length}</Link>)}</div>
+      {(f === 'atendidos' || f === 'nao') && list.some(isHideable) && <form action={hideMany} className="acts" style={{ marginTop: 0 }}><input type="hidden" name="scope" value={f} /><button className="sm sec">Limpar tela ({list.filter(isHideable).length})</button><span className="mu">Oculta os já resolvidos; continuam no Resultado.</span></form>}
+      {f === 'ocultos' && <p className="mu">Atendimentos ocultados da agenda. Eles continuam contando no Resultado.</p>}
       {f === 'dia' && <p className="ct">Dia {dayLabel(d)} ({list.length}) • <Link href="/painel/agenda?v=mes">voltar ao calendário</Link></p>}
       {!list.length && <div className="card"><p className="mu" style={{ margin: 0 }}>Nada em “{dayName ?? 'Dia'}”.</p></div>}
       {list.map((a) => <div key={a.id}>{f !== 'hoje' && <p className="mu" style={{ margin: '0 0 4px', fontWeight: 800 }}>{dayLabel(a.day)}</p>}<ApptCard a={a} /></div>)}</>;

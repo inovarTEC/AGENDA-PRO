@@ -8,14 +8,14 @@ import Qr from '@/components/Qr';
 import CopyButton from '@/components/CopyButton';
 import { brl, dmy, weekday, DOW, waLink, methodLabel } from '@/lib/format';
 import { cancelAppointment, markNoShow, receiveRest } from '@/server/painel';
-import { moveAppointment, addItem, removeItem, arrive, leave, finishService, archiveAppointment, deleteAppointment } from '@/server/gestao';
+import { moveAppointment, addItem, removeItem, arrive, leave, finishService, archiveAppointment, unarchiveAppointment, deleteAppointment } from '@/server/gestao';
 import { createRestCharge, verifyRest } from '@/server/restante';
 import { renderMsg, templateOf, MSG_LABEL } from '@/lib/mensagens';
 
 export const dynamic = 'force-dynamic';
 
 const MSG = { criado: 'Atendimento criado.', ok: 'Salvo.', dados: 'Confira os campos.', ocupado: 'Já existe um atendimento nesse horário. Escolha outro ou marque “Permitir sobreposição”.', status: 'Este atendimento não pode ser remarcado agora.',
-  remarcado: 'Horário alterado.', chegou: 'Chegada registrada.', saiu: 'Saída registrada.', concluido: 'Atendimento concluído. O restante fica em “A receber”.', 'tem-pagamento': 'Há pagamento registrado: use Arquivar ou Cancelar em vez de excluir.',
+  remarcado: 'Horário alterado.', chegou: 'Chegada registrada.', saiu: 'Saída registrada.', concluido: 'Atendimento concluído. O restante fica em “A receber”.', 'tem-pagamento': 'Há pagamento registrado: use Ocultar ou Cancelar em vez de excluir.',
   'link-ok': 'Link de pagamento gerado. Mostre o QR Code ao cliente.', 'erro-link': 'Não foi possível gerar o link agora. Confira se o Mercado Pago está conectado.', 'sem-restante': 'Não há valor a cobrar (o mínimo é R$ 1,00).',
   'verificado-restante': 'Pagamento do restante encontrado e registrado.', 'sem-pagamento': 'Ainda não encontramos o pagamento.', 'erro-mp': 'Não foi possível consultar o Mercado Pago agora.' };
 const STATUS = { aguardando: 'Aguardando o sinal', agendado: 'Agendado', andamento: 'Em andamento', atendido: 'Atendido', nao: 'Faltou', cancelado: 'Cancelado', conflito: 'Pago, horário perdido', expirado: 'Expirado' };
@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }) {
   const { u, p } = await ctx();
   if (!/^\d{1,15}$/.test(id)) notFound();
   const [a] = await q(`select a.*, to_char(a.starts_at,'YYYY-MM-DD') as day, to_char(a.starts_at,'HH24:MI') as hm, to_char(a.arrived_at,'DD/MM HH24:MI') as arr, to_char(a.left_at,'DD/MM HH24:MI') as lef,
-      (extract(epoch from (a.left_at - a.arrived_at)) / 60)::int as mins, c.id as cid, c.name, c.phone, c.email
+      (extract(epoch from (a.left_at - a.arrived_at)) / 60)::int as mins, c.id as cid, c.name, c.phone, c.email, c.removed_at
     from appointments a join clients c on c.id=a.client_id where a.user_id=$1 and a.id=$2`, [u.id, id]);
   if (!a) notFound();
   const [items, pays, [mp]] = await Promise.all([
@@ -47,7 +47,7 @@ export default async function Page({ params, searchParams }) {
     <h1>{a.name}</h1>
     {MSG[sp.m] && <p role={['ocupado', 'dados', 'status', 'tem-pagamento', 'erro-link', 'sem-restante', 'sem-pagamento', 'erro-mp'].includes(sp.m) ? 'alert' : 'status'}>{MSG[sp.m]}</p>}
     <div className="card"><div className="row"><span className="big">{when}</span><span className="pill">{STATUS[a.status]}</span></div>
-      <p className="mu" style={{ margin: '6px 0 0' }}><Link href={`/painel/clientes/${a.cid}`}>Ver cliente</Link>{a.phone && <> • {a.phone}</>}{a.email && <> • {a.email}</>}</p>
+      <p className="mu" style={{ margin: '6px 0 0' }}>{a.removed_at ? <span>Cliente removido</span> : <Link href={`/painel/clientes/${a.cid}`}>Ver cliente</Link>}{a.phone && <> • {a.phone}</>}{a.email && <> • {a.email}</>}</p>
       <p className="mu" style={{ margin: '4px 0 0' }}>Código {a.code}</p>
       {msgs.length > 0 && <div className="acts">{msgs.map(([l, t]) => <a key={l} className="btn sm sec" href={waLink(a.phone, t)}>WhatsApp: {l}</a>)}</div>}</div>
 
@@ -90,14 +90,15 @@ export default async function Page({ params, searchParams }) {
       <Link className="btn sm sec" href={`/painel/agenda/${a.id}/recibo`}>{a.status === 'atendido' && a.paid_on ? 'Recibo' : 'Comprovante'} / PDF</Link>
       {live && <form action={markNoShow}><Hidden id={a.id} /><button className="sm sec">Faltou</button></form>}
       {['aguardando', 'agendado', 'conflito'].includes(a.status) && <form action={cancelAppointment}><Hidden id={a.id} /><button className="sm dg">Cancelar</button></form>}
-      {a.status === 'atendido' && a.paid_on && <form action={archiveAppointment}><Hidden id={a.id} /><button className="sm sec">Arquivar</button></form>}</div></div>
+      {!a.archived && ((a.status === 'atendido' && a.paid_on) || a.status === 'nao' || (a.status === 'cancelado' && !pays.some((x) => x.status === 'aprovado' && x.method === 'mercadopago'))) && <form action={archiveAppointment}><Hidden id={a.id} /><button className="sm sec">Ocultar da agenda</button></form>}
+      {a.archived && <form action={unarchiveAppointment}><Hidden id={a.id} /><button className="sm">Mostrar na agenda</button></form>}</div></div>
 
     {live && <div className="card"><p className="ct">Remarcar</p>
       <form action={moveAppointment}><Hidden id={a.id} />
         <div className="g2"><label>Dia<input name="day" type="date" required defaultValue={a.day} /></label><label>Hora<input name="time" type="time" required defaultValue={a.hm} /></label></div>
         <label><input type="checkbox" name="force" />Permitir sobreposição</label><button className="sec">Remarcar</button></form></div>}
 
-    <details><summary><span>Excluir atendimento</span></summary><p className="mu">Só é possível excluir se não houver pagamento registrado. Com pagamento, use Arquivar ou Cancelar.</p>
+    <details><summary><span>Excluir atendimento</span></summary><p className="mu">Só é possível excluir se não houver pagamento registrado. Com pagamento, use Ocultar ou Cancelar.</p>
       <form action={deleteAppointment}><Hidden id={a.id} /><button className="dg">Excluir atendimento</button></form></details>
   </>;
 }
