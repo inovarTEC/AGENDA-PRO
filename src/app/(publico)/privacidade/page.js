@@ -12,7 +12,7 @@ export default function Page() {
     <p><b>Profissionais (donos de conta):</b> {e.nome} é o controlador dos dados de cadastro e de uso da conta.</p>
     <p><b>Clientes que agendam:</b> o controlador dos seus dados é o <b>profissional</b> com quem você agenda. O Agenda Pro é o operador: guarda e processa os dados em nome dele, só para o agendamento.</p>
     <h2>2. Quais dados</h2>
-    <p>Profissional: e-mail, senha (guardada apenas de forma irreversível), dados do negócio (nome, telefone, endereço, horários, serviços), clientes, atendimentos, valores, ganhos e gastos que você lançar, e a conexão com o Mercado Pago (credenciais criptografadas).</p>
+    <p>Profissional: e-mail, senha (guardada apenas de forma irreversível), dados do negócio (nome, logotipo, telefone, endereço, horários, serviços), clientes, atendimentos, valores, ganhos e gastos que você lançar, e a conexão com o Mercado Pago (credenciais criptografadas).</p>
     <p>Cliente que agenda: nome, telefone, e-mail, serviço, dia e horário, status e valor do sinal. Não coletamos dados de cartão: o pagamento acontece no ambiente do Mercado Pago.</p>
     <p>Técnicos: registros de erros do servidor, sem dados pessoais, por 30 dias; e o endereço de rede (IP) em forma de resumo irreversível, apenas para limitar tentativas abusivas por até 24 horas.</p>
     <h2>3. Para que usamos</h2>

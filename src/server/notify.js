@@ -4,11 +4,13 @@ import { brl, dmy, weekday, DOW } from '@/lib/format';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const logoTag = (slug, v, business) => (v ? `<p><img src="${process.env.APP_URL}/logo/${esc(slug)}?v=${Number(v)}" alt="${esc(business)}" style="max-height:64px;max-width:200px"></p>` : '');
+
 // E-mails da reserva confirmada: um para o cliente e um para o profissional. Falha de e-mail nunca derruba a confirmação.
 export async function notifyConfirmed(id) {
   try {
     const [a] = await q(`select a.code, a.amount, a.deposit_amount, to_char(a.starts_at,'YYYY-MM-DD') as day, to_char(a.starts_at,'HH24:MI') as hm,
-      c.name, c.email, c.phone, p.business, p.phone as pphone, p.address, p.tolerance_min, p.cancel_hours, p.slug, u.email as uemail,
+      c.name, c.email, c.phone, p.business, p.phone as pphone, p.address, p.tolerance_min, p.cancel_hours, p.slug, (select extract(epoch from l.updated_at)::bigint from logos l where l.user_id=a.user_id) as logo_v, u.email as uemail,
       coalesce((select string_agg(i.description, ' + ' order by i.id) from appointment_items i where i.appointment_id=a.id), '') as services
       from appointments a join clients c on c.id=a.client_id join profiles p on p.user_id=a.user_id join users u on u.id=a.user_id where a.id=$1`, [id]);
     if (!a) return;
@@ -16,7 +18,7 @@ export async function notifyConfirmed(id) {
     const jobs = [];
     if (a.email) {
       jobs.push(send(a.email, `Horário confirmado: ${a.business}`,
-        `<p>Olá, ${esc(a.name)}! Seu horário está confirmado.</p><p><b>${esc(a.services)}</b><br>${esc(when)}<br>${esc(a.business)}${a.address ? `<br>${esc(a.address)}` : ''}${a.pphone ? `<br>Contato: ${esc(a.pphone)}` : ''}</p>
+        `${logoTag(a.slug, a.logo_v, a.business)}<p>Olá, ${esc(a.name)}! Seu horário está confirmado.</p><p><b>${esc(a.services)}</b><br>${esc(when)}<br>${esc(a.business)}${a.address ? `<br>${esc(a.address)}` : ''}${a.pphone ? `<br>Contato: ${esc(a.pphone)}` : ''}</p>
          <p>Sinal pago: ${brl(a.deposit_amount)}. Restante no local: ${brl(rest)}.</p><p>Tolerância de atraso: ${Number(a.tolerance_min)} minutos. Depois disso o horário pode ser liberado.</p><p>Cancelar ou remarcar sem perder o sinal: até ${Number(a.cancel_hours)}h antes do horário. Depois disso o sinal fica com o profissional.</p><p><a href="${process.env.APP_URL}/p/${esc(a.slug)}/reserva/${esc(a.code)}">Ver, remarcar ou cancelar a reserva</a><br>Código da reserva: <b>${esc(a.code)}</b></p>`,
         { fromName: a.business, replyTo: a.uemail }));
     }
@@ -44,13 +46,13 @@ export async function notifyChange(id, what, old) {
 // Logo após reservar: avisa o cliente que o horário será liberado se o sinal não for pago a tempo, com o link de pagamento.
 export async function notifyHold(id, payLink) {
   try {
-    const [a] = await q(`select a.code, a.deposit_amount, to_char(a.starts_at,'YYYY-MM-DD') as day, to_char(a.starts_at,'HH24:MI') as hm, c.name, c.email, p.business, p.slug, p.hold_minutes, u.email as uemail,
+    const [a] = await q(`select a.code, a.deposit_amount, to_char(a.starts_at,'YYYY-MM-DD') as day, to_char(a.starts_at,'HH24:MI') as hm, c.name, c.email, p.business, p.slug, p.hold_minutes, (select extract(epoch from l.updated_at)::bigint from logos l where l.user_id=a.user_id) as logo_v, u.email as uemail,
         coalesce((select string_agg(i.description, ' + ' order by i.id) from appointment_items i where i.appointment_id=a.id), '') as services
       from appointments a join clients c on c.id=a.client_id join profiles p on p.user_id=a.user_id join users u on u.id=a.user_id where a.id=$1 and a.status='aguardando'`, [id]);
     if (!a || !a.email) return;
     const when = `${DOW[weekday(a.day)]}, ${dmy(a.day)} às ${a.hm}`;
     await send(a.email, `Pague o sinal para garantir seu horário: ${a.business}`,
-      `<p>Olá, ${esc(a.name)}! Seu horário está <b>reservado por ${Number(a.hold_minutes)} minutos</b>.</p><p><b>${esc(a.services)}</b><br>${esc(when)}<br>${esc(a.business)}</p>
+      `${logoTag(a.slug, a.logo_v, a.business)}<p>Olá, ${esc(a.name)}! Seu horário está <b>reservado por ${Number(a.hold_minutes)} minutos</b>.</p><p><b>${esc(a.services)}</b><br>${esc(when)}<br>${esc(a.business)}</p>
        <p>Para garantir, pague o sinal de <b>${brl(a.deposit_amount)}</b>. Se o pagamento não for feito em ${Number(a.hold_minutes)} minutos, o horário será liberado para outras pessoas.</p>
        <p><a href="${esc(payLink)}">Pagar o sinal agora</a></p><p class="mu">Reserva: <a href="${process.env.APP_URL}/p/${esc(a.slug)}/reserva/${esc(a.code)}">acompanhar</a> • código ${esc(a.code)}</p>`,
       { fromName: a.business, replyTo: a.uemail });

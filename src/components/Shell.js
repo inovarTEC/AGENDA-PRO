@@ -1,6 +1,6 @@
 import Nav from './Nav';
 import Topo from './Topo';
 
-export default function Shell({ children }) {
-  return <div><Topo /><main className="tab">{children}</main><Nav /></div>;
+export default function Shell({ children, brand }) {
+  return <div><Topo brand={brand} /><main className="tab">{children}</main><Nav /></div>;
 }

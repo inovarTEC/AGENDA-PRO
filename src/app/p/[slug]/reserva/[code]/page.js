@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 const LOAD = `select a.id, a.user_id, a.status, a.amount, a.deposit_amount, (a.hold_expires_at > now()) as holding, a.rest_link_at,
     to_char(a.starts_at,'YYYY-MM-DD') as day, to_char(a.starts_at,'HH24:MI') as hm, c.name,
-    p.business, p.phone, p.address, p.tolerance_min, p.allow_rest_online, p.cancel_hours, p.tz, a.reschedules,
+    p.business, p.phone, p.address, p.tolerance_min, p.allow_rest_online, p.cancel_hours, p.tz, a.reschedules, (select extract(epoch from l.updated_at)::bigint from logos l where l.user_id=p.user_id) as logo_v,
     (a.starts_at - (now() at time zone p.tz) >= make_interval(hours => p.cancel_hours)) as in_time, exists (select 1 from mp_accounts m where m.user_id=p.user_id) as mp,
     coalesce((select sum(x.amount) from payments x where x.appointment_id=a.id and x.status='aprovado'),0) as paid,
     coalesce((select string_agg(i.description, ' + ' order by i.id) from appointment_items i where i.appointment_id=a.id and i.kind='servico'),'') as services
@@ -36,6 +36,7 @@ export default async function Page({ params }) {
   const when = `${DOW[weekday(a.day)]}, ${dmy(a.day)} às ${a.hm}`, rest = restOf(a), live = ['agendado', 'andamento'].includes(a.status);
   const today = nowIn(a.tz).day, waiting = a.status === 'aguardando' && a.holding, restWaiting = recent && rest > 0 && live;
   return <main className="tab">
+    {a.logo_v && <img className="logo-pub" src={`/logo/${slug}?v=${a.logo_v}`} alt={a.business} />}
     <h1>{a.business}</h1>
     {['agendado', 'andamento', 'atendido'].includes(a.status) && <p role="status">✅ Horário confirmado, {a.name.split(' ')[0]}! Enviamos os detalhes para o seu e-mail.</p>}
     {waiting && <><p role="status">⏳ Aguardando a confirmação do pagamento. Esta página atualiza sozinha.</p><Atualizar /></>}

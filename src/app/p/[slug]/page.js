@@ -15,11 +15,12 @@ export async function generateMetadata({ params }) {
 
 export default async function Page({ params }) {
   const { slug } = await params;
-  const [p] = await q('select p.*, exists (select 1 from mp_accounts m where m.user_id=p.user_id) as mp from profiles p where p.slug=$1', [String(slug).slice(0, 40)]);
+  const [p] = await q('select p.*, exists (select 1 from mp_accounts m where m.user_id=p.user_id) as mp, (select extract(epoch from l.updated_at)::bigint from logos l where l.user_id=p.user_id) as logo_v from profiles p where p.slug=$1', [String(slug).slice(0, 40)]);
   if (!p) notFound();
   const services = await q('select id, name, price, duration_min from services where user_id=$1 and active order by id', [p.user_id]);
   const today = nowIn(p.tz).day;
   return <main className="tab">
+    {p.logo_v && <img className="logo-pub" src={`/logo/${p.slug}?v=${p.logo_v}`} alt={p.business} />}
     <h1>{p.business}</h1>
     {(p.address || p.phone) && <p className="mu">{[p.address, p.phone].filter(Boolean).join(' • ')}</p>}
     {!p.mp || !services.length

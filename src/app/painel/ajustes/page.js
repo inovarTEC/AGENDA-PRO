@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { setTheme } from '@/server/gestao';
 import { signOut } from '@/server/actions';
 import CopyButton from '@/components/CopyButton';
+import LogoUpload from '@/components/LogoUpload';
+import { removeLogo } from '@/server/logo';
 import { MSG_DEFAULT, MSG_LABEL, MSG_FIELDS } from '@/lib/mensagens';
 
 export const dynamic = 'force-dynamic';
@@ -15,13 +17,14 @@ const MSG = {
   ok: ['status', 'Ajustes salvos.'], dados: ['alert', 'Confira os campos: nome, endereço da página (letras, números e hífen), horários e pelo menos um dia.'],
   slug: ['alert', 'Este endereço já está em uso. Escolha outro.'], 'mp-ok': ['status', 'Mercado Pago conectado. Os sinais cairão direto na sua conta.'],
   'mp-erro': ['alert', 'Não foi possível conectar o Mercado Pago. Tente de novo.'], 'mp-config': ['alert', 'Conexão ainda não configurada no servidor (MP_CLIENT_ID e MP_CLIENT_SECRET).'],
-  tema: ['status', 'Visual alterado.'], pix: ['alert', 'A chave Pix não confere com o tipo escolhido. Confira o número, o e-mail ou a chave aleatória.'], 'mp-desconectado': ['status', 'Mercado Pago desconectado. Sua página não aceita reservas até conectar de novo.'],
+  tema: ['status', 'Visual alterado.'], 'logo-removido': ['status', 'Logotipo removido.'], pix: ['alert', 'A chave Pix não confere com o tipo escolhido. Confira o número, o e-mail ou a chave aleatória.'], 'mp-desconectado': ['status', 'Mercado Pago desconectado. Sua página não aceita reservas até conectar de novo.'],
 };
 
 export default async function Page({ searchParams }) {
   const { m } = await searchParams;
   const { u, p } = await ctx();
   const [mp] = await q('select connected_at from mp_accounts where user_id=$1', [u.id]);
+  const [lg] = await q('select extract(epoch from updated_at)::bigint as v from logos where user_id=$1', [u.id]);
   const theme = (await cookies()).get('tema')?.value ?? 'executivo';
   const link = `${process.env.APP_URL ?? ''}/p/${p.slug}`, msg = MSG[m];
   return <>
@@ -39,6 +42,9 @@ export default async function Page({ searchParams }) {
       <p className="link">{link}</p>
       <div className="acts" style={{ marginTop: 0 }}><CopyButton text={link} label="Copiar link" /><a className="btn sm sec" href={`https://wa.me/?text=${encodeURIComponent(`Agende seu horário: ${link}`)}`}>Compartilhar no WhatsApp</a></div>
       <p className="mu" style={{ margin: '10px 0 0' }}>Coloque no Instagram e no WhatsApp. O cliente escolhe o serviço, o horário e paga o sinal.</p></div>
+    <div className="card"><p className="ct">Logotipo do seu negócio</p>
+      {lg ? <><img className="logo-prev" src={`/logo/${p.slug}?v=${lg.v}`} alt="Seu logotipo" /><form action={removeLogo}><button className="sm sec">Remover logotipo</button></form></> : <p className="mu">Ainda sem logotipo. Ele aparece no topo do painel, na sua página de reservas e nos e-mails ao cliente.</p>}
+      <LogoUpload /><p className="mu" style={{ margin: 0 }}>A imagem é reduzida automaticamente. Use um logo quadrado ou com fundo transparente.</p></div>
     <div className="card"><p className="ct">Mercado Pago</p>
       {mp ? <><p><span className="pill">✅ Conectado</span></p><p className="mu">O sinal de cada reserva cai direto na sua conta. A tarifa do Mercado Pago é descontada do que você recebe.</p>
         <form action={disconnectMp}><button className="sec">Desconectar</button></form></>

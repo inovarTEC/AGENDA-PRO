@@ -91,3 +91,6 @@ nav a.on{background:var(--as);color:var(--ac)}
 .bar.warn i{background:var(--wr)}.bar.full i{background:var(--er)}
 .back{font-weight:800;text-decoration:none;color:var(--tx);padding:7px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--ph)}
 .gear{font-size:calc(22px*var(--fs));text-decoration:none;padding:2px 8px;line-height:1}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}.brand img{width:32px;height:32px;object-fit:contain;border-radius:8px;flex:none}.brand h1{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logo-pub{display:block;max-height:80px;max-width:60%;margin:0 0 10px;object-fit:contain}
+.logo-prev{display:block;max-height:80px;max-width:160px;object-fit:contain;margin:0 0 10px;background:#fff;padding:6px;border-radius:12px;border:1px solid var(--bd)}
