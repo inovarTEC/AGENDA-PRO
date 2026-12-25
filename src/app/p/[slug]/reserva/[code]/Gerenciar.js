@@ -5,7 +5,7 @@ import { cancelMine, rescheduleSlots, rescheduleMine } from '@/server/publico';
 import { hhmm } from '@/lib/format';
 
 // O cliente cancela ou remarca a própria reserva, dentro do prazo definido pelo profissional.
-export default function Gerenciar({ slug, code, canReschedule, min, max, hours }) {
+export default function Gerenciar({ slug, code, canReschedule, min, max, hours, noDeposit = false }) {
   const router = useRouter();
   const [mode, setMode] = useState('');            // '', 'remarcar' ou 'cancelar'
   const [day, setDay] = useState('');
@@ -30,7 +30,7 @@ export default function Gerenciar({ slug, code, canReschedule, min, max, hours }
 
   return <div className="card">
     <p className="ct">Cancelar ou remarcar</p>
-    <p className="mu">Sem perder o sinal até {hours}h antes do horário. Depois disso, o sinal fica com o profissional.</p>
+    <p className="mu">{noDeposit ? `Até ${hours}h antes do horário. Depois disso, fale com o profissional.` : `Sem perder o sinal até ${hours}h antes do horário. Depois disso, o sinal fica com o profissional.`}</p>
     {!mode && <div className="acts" style={{ marginTop: 0 }}>
       {canReschedule && <button type="button" className="sm sec" onClick={() => setMode('remarcar')}>Remarcar</button>}
       <button type="button" className="sm dg" onClick={() => setMode('cancelar')}>Cancelar reserva</button></div>}
@@ -41,9 +41,9 @@ export default function Gerenciar({ slug, code, canReschedule, min, max, hours }
       {slots && slots.length > 0 && <div className="slots">{slots.map((s) => <button type="button" key={s} className={s === start ? 'on' : ''} onClick={() => setStart(s)}>{hhmm(s)}</button>)}</div>}
       <div className="acts"><button type="button" className="sm" disabled={busy || start === null} onClick={() => run(() => rescheduleMine(slug, code, day, start))}>{busy ? 'Remarcando…' : 'Confirmar novo horário'}</button>
         <button type="button" className="sm sec" onClick={() => { setMode(''); setMsg(''); }}>Voltar</button></div>
-      <p className="mu">Você pode remarcar uma vez por aqui. O sinal vale para o novo horário.</p></>}
+      <p className="mu">Você pode remarcar uma vez por aqui.{noDeposit ? '' : ' O sinal vale para o novo horário.'}</p></>}
     {mode === 'cancelar' && <>
-      <p>Tem certeza? O profissional será avisado e devolve o sinal pelo Mercado Pago, se for o caso.</p>
+      <p>Tem certeza? O profissional será avisado{noDeposit ? '.' : ' e devolve o sinal, se for o caso.'}</p>
       <div className="acts"><button type="button" className="sm dg" disabled={busy} onClick={() => run(() => cancelMine(slug, code))}>{busy ? 'Cancelando…' : 'Sim, cancelar'}</button>
         <button type="button" className="sm sec" onClick={() => { setMode(''); setMsg(''); }}>Não, voltar</button></div></>}
     {msg && <p role="alert" style={{ marginTop: 10 }}>{msg}</p>}

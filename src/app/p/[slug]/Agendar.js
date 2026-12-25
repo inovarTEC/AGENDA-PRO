@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { listSlots, book } from '@/server/publico';
 import { brl, hhmm, weekday } from '@/lib/format';
 
-export default function Agendar({ slug, services, depositPct, min, max, days, holdMin }) {
+export default function Agendar({ slug, services, depositPct, min, max, days, holdMin, mode = 'mercadopago' }) {
+  const local = mode === 'local';
   const [sel, setSel] = useState([]);
   const [day, setDay] = useState('');
   const [slots, setSlots] = useState(null);
@@ -15,7 +16,7 @@ export default function Agendar({ slug, services, depositPct, min, max, days, ho
 
   const chosen = services.filter((s) => sel.includes(s.id));
   const total = chosen.reduce((a, s) => a + Math.round(s.price * 100), 0);
-  const deposit = Math.round((total * depositPct) / 100);
+  const deposit = local ? 0 : Math.round((total * depositPct) / 100);
   const closed = day && !days.includes(weekday(day));
 
   useEffect(() => {
@@ -64,10 +65,11 @@ export default function Agendar({ slug, services, depositPct, min, max, days, ho
       <label>WhatsApp com DDD<input required inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
       <label>E-mail (para receber a confirmação)<input required type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
       <div className="card"><div className="row"><span>Total</span><b>{brl(total / 100)}</b></div>
-        <div className="row"><span>Sinal agora ({depositPct}%)</span><b>{brl(deposit / 100)}</b></div>
-        <div className="row mu"><span>Restante no local</span><span>{brl((total - deposit) / 100)}</span></div></div>
-      <button disabled={busy}>{busy ? 'Abrindo o pagamento…' : `Pagar sinal de ${brl(deposit / 100)}`}</button>
-      <p className="mu" style={{ marginTop: 8 }}>Seu horário fica reservado por {holdMin} minutos enquanto você paga; se o pagamento não for feito nesse prazo, ele é liberado para outras pessoas. Pagamento por Pix ou cartão no Mercado Pago.</p>
+        {local ? <div className="row mu"><span>Pagamento no local</span><span>{brl(total / 100)}</span></div> : <>
+          <div className="row"><span>Sinal agora ({depositPct}%)</span><b>{brl(deposit / 100)}</b></div>
+          <div className="row mu"><span>Restante no local</span><span>{brl((total - deposit) / 100)}</span></div></>}</div>
+      <button disabled={busy}>{busy ? (local ? 'Reservando…' : 'Abrindo o pagamento…') : local ? 'Confirmar reserva' : mode === 'pix' ? `Reservar e pagar o sinal de ${brl(deposit / 100)} por Pix` : `Pagar sinal de ${brl(deposit / 100)}`}</button>
+      {!local && <p className="mu" style={{ marginTop: 8 }}>Seu horário fica reservado por {holdMin} minutos enquanto você paga; se o pagamento não for feito nesse prazo, ele é liberado para outras pessoas. {mode === 'pix' ? 'Na próxima tela aparece o QR Code do Pix.' : 'Pagamento por Pix ou cartão no Mercado Pago.'}</p>}
       <p className="mu">Seus dados (nome, telefone e e-mail) serão usados só para esta reserva e ficam com o profissional. Veja a <a href="/privacidade">Política de privacidade</a>.</p>
     </>}
     {msg && <p role="alert" style={{ marginTop: 10 }}>{msg}</p>}

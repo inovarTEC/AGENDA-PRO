@@ -23,7 +23,7 @@ export async function summary(userId, tz, from, to) {
   const earn = cents(pay.v) + cents(man.v), profit = earn - spendTotal;
   const [ind] = await q(`select count(*) filter (where status='cancelado')::int as cancelled, count(*) filter (where status='cancelado' and cancelled_by='cliente')::int as by_client, count(*) filter (where status='nao')::int as noshow,
       coalesce(sum((select sum(x.amount) from payments x where x.appointment_id=a.id and x.kind='sinal' and x.status='aprovado')) filter (where a.status='nao'),0) as retained,
-      coalesce(sum((select sum(x.amount) from payments x where x.appointment_id=a.id and x.status='aprovado' and x.method='mercadopago')) filter (where a.status in ('cancelado','conflito')),0) as to_return
+      coalesce(sum((select sum(x.amount) from payments x where x.appointment_id=a.id and x.status='aprovado' and (x.kind='sinal' or x.method='mercadopago'))) filter (where a.status in ('cancelado','conflito')),0) as to_return
     from appointments a where a.user_id=$1 and a.starts_at >= $2::date and a.starts_at < $3::date`, [userId, from, to]);
   return { cancelled: ind.cancelled, byClient: ind.by_client, noshow: ind.noshow, retained: cents(ind.retained), toReturn: cents(ind.to_return), earn, earnPay: cents(pay.v), earnManual: cents(man.v), spend, spendTotal, profit, margin: earn > 0 ? Math.round((profit / earn) * 100) : null, ...(await receivable(userId)) };
 }

@@ -104,7 +104,7 @@ export async function finishService(f) {
   back(detail(aid), 'concluido');
 }
 // Ocultar da agenda (não apaga nada: continua no Resultado). Só o que já está resolvido: pago, falta ou cancelado sem sinal a devolver.
-const NO_MP_PENDING = "not exists (select 1 from payments x where x.appointment_id=appointments.id and x.status='aprovado' and x.method='mercadopago')";
+const NO_MP_PENDING = "not exists (select 1 from payments x where x.appointment_id=appointments.id and x.status='aprovado' and (x.kind='sinal' or x.method='mercadopago'))";
 const HIDEABLE = `((status='atendido' and paid_on is not null) or status='nao' or (status='cancelado' and ${NO_MP_PENDING}))`;
 export async function archiveAppointment(f) {
   const { u } = await ctx();
@@ -147,7 +147,7 @@ export async function removeClient(f) {
   if (f.get('confirm') !== 'on') back(to, 'confirmar');
   const [open] = await q(`select 1 as x from appointments a where a.user_id=$1 and a.client_id=$2 and (
       a.status in ('agendado','andamento','conflito') or (a.status='aguardando' and a.hold_expires_at > now()) or (a.status='atendido' and a.paid_on is null)
-      or (a.status='cancelado' and exists (select 1 from payments x where x.appointment_id=a.id and x.status='aprovado' and x.method='mercadopago'))) limit 1`, [u.id, cid]);
+      or (a.status='cancelado' and exists (select 1 from payments x where x.appointment_id=a.id and x.status='aprovado' and (x.kind='sinal' or x.method='mercadopago')))) limit 1`, [u.id, cid]);
   if (open) back(to, 'em-aberto');
   const r = await q("update clients set name='Cliente removido', phone='', email='', removed_at=now() where user_id=$1 and id=$2 and removed_at is null returning id", [u.id, cid]);
   back(CL, r.length ? 'removido' : 'dados');

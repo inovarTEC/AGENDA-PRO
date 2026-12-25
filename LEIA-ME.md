@@ -18,6 +18,14 @@
 5. Publique. O banco da Netlify é criado sozinho e as migrações da pasta `netlify/database/migrations` rodam no deploy.
 6. **Teste:** crie a conta (marque o aceite dos termos), confirme o e-mail, conecte o Mercado Pago em *Ajustes* (conta de teste), use *Serviços > Usar o modelo da minha profissão*, abra o link da sua página em janela anônima, reserve e pague o sinal. Para a assinatura, abra *Ajustes > Plano e assinatura*.
 
+## Como receber o sinal
+
+Em *Ajustes > Como receber o sinal* o profissional escolhe um dos três modos:
+
+- **Mercado Pago (automático):** precisa conectar a conta; a reserva se confirma sozinha.
+- **Pix da minha chave:** não precisa de Mercado Pago. O cliente paga pelo QR Code da página da reserva e toca em "Já paguei"; o profissional confere no banco e confirma. Depois do "Já paguei", o horário espera até 2 horas pela confirmação.
+- **Sem sinal (pagar no local):** a reserva é confirmada na hora; cada cliente pode ter no máximo 2 reservas futuras ao mesmo tempo (por telefone ou e-mail).
+
 ## Cobrar o restante
 
 - Em *Ajustes > Receber o restante*, cadastre sua chave Pix (telefone, CPF/CNPJ, e-mail ou aleatória) e a cidade. A tela do atendimento passa a gerar o QR Code do Pix com o valor exato. Esse Pix **não passa pelo Mercado Pago**: confira no seu banco e toque em *Recebi o Pix*.

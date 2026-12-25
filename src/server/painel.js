@@ -7,6 +7,8 @@ import { dropAccount } from './mp';
 import { confirmByCode } from './pagamento';
 import { enforce } from './planos';
 import { normalizePixKey } from './pix';
+import { confirmPix } from './agenda';
+import { notifyConfirmed } from './notify';
 import { nowIn } from './agenda-core';
 import { back } from './nav';
 
@@ -23,10 +25,12 @@ export async function saveProfile(f) {
   const cancelHours = int(f, 'cancel_hours', 0, 72, 3), msgs = ['confirm', 'remind', 'charge'].map((k) => text(f, `msg_${k}`, 300));
   const pixKey = pixRaw ? normalizePixKey(pixType, pixRaw) : '';
   if (pixRaw && !pixKey) back(AJ, 'pix');
+  const mode = oneOf(f, 'deposit_mode', ['mercadopago', 'pix', 'local'], 'mercadopago');
+  if (mode === 'pix' && !pixKey) back(AJ, 'pix-obrigatorio');   // sem chave, a página não teria como mostrar o Pix
   if (business.length < 2 || slug.length < 3 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || !ok(open) || !ok(close) || close <= open || !days.length || ![15, 30, 60].includes(step)) back(AJ, 'dados');
   try {
-    await q('update profiles set business=$2, slug=$3, phone=$4, address=$5, open_min=$6, close_min=$7, days=$8, step_min=$9, deposit_pct=$10, tolerance_min=$11, full_day=$12, pix_key=$13, pix_type=$14, city=$15, allow_rest_online=$16, cancel_hours=$17, msg_confirm=$18, msg_remind=$19, msg_charge=$20, hold_minutes=$21, email_hold=$22 where user_id=$1',
-      [u.id, business, slug, phone, address, open, close, days, step, pct, tol, full, pixKey, pixKey ? pixType : '', city, allowRest, cancelHours, ...msgs, hold, emailHold]);
+    await q('update profiles set business=$2, slug=$3, phone=$4, address=$5, open_min=$6, close_min=$7, days=$8, step_min=$9, deposit_pct=$10, tolerance_min=$11, full_day=$12, pix_key=$13, pix_type=$14, city=$15, allow_rest_online=$16, cancel_hours=$17, msg_confirm=$18, msg_remind=$19, msg_charge=$20, hold_minutes=$21, email_hold=$22, deposit_mode=$23 where user_id=$1',
+      [u.id, business, slug, phone, address, open, close, days, step, pct, tol, full, pixKey, pixKey ? pixType : '', city, allowRest, cancelHours, ...msgs, hold, emailHold, mode]);
   } catch (e) {
     if (e.code === '23505') back(AJ, 'slug');
     throw e;
@@ -104,4 +108,12 @@ export async function verifyPayment(f) {
     catch (e) { console.error(e); m = 'erro-mp'; }
   }
   back(AG, m);
+}
+
+// Sinal por Pix: o profissional conferiu no banco e confirma. A reserva fica firme e o cliente recebe o e-mail de confirmação.
+export async function confirmDeposit(f) {
+  const u = await requireUser(), aid = id(f);
+  const r = await confirmPix(u.id, aid);
+  if (r.confirmed) await notifyConfirmed(r.id);
+  back(AG, r.conflict ? 'conflito-pix' : r.ok ? 'sinal-confirmado' : 'sem-pix');
 }

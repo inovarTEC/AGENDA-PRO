@@ -17,7 +17,7 @@ const MSG = {
   ok: ['status', 'Ajustes salvos.'], dados: ['alert', 'Confira os campos: nome, endereço da página (letras, números e hífen), horários e pelo menos um dia.'],
   slug: ['alert', 'Este endereço já está em uso. Escolha outro.'], 'mp-ok': ['status', 'Mercado Pago conectado. Os sinais cairão direto na sua conta.'],
   'mp-erro': ['alert', 'Não foi possível conectar o Mercado Pago. Tente de novo.'], 'mp-config': ['alert', 'Conexão ainda não configurada no servidor (MP_CLIENT_ID e MP_CLIENT_SECRET).'],
-  tema: ['status', 'Visual alterado.'], 'logo-removido': ['status', 'Logotipo removido.'], pix: ['alert', 'A chave Pix não confere com o tipo escolhido. Confira o número, o e-mail ou a chave aleatória.'], 'mp-desconectado': ['status', 'Mercado Pago desconectado. Sua página não aceita reservas até conectar de novo.'],
+  tema: ['status', 'Visual alterado.'], 'pix-obrigatorio': ['alert', 'Para receber o sinal por Pix, cadastre a sua chave Pix (em “Receber o restante”) e salve de novo.'], 'logo-removido': ['status', 'Logotipo removido.'], pix: ['alert', 'A chave Pix não confere com o tipo escolhido. Confira o número, o e-mail ou a chave aleatória.'], 'mp-desconectado': ['status', 'Mercado Pago desconectado. Sua página não aceita reservas até conectar de novo.'],
 };
 
 export default async function Page({ searchParams }) {
@@ -48,10 +48,18 @@ export default async function Page({ searchParams }) {
     <div className="card"><p className="ct">Mercado Pago</p>
       {mp ? <><p><span className="pill">✅ Conectado</span></p><p className="mu">O sinal de cada reserva cai direto na sua conta. A tarifa do Mercado Pago é descontada do que você recebe.</p>
         <form action={disconnectMp}><button className="sec">Desconectar</button></form></>
-        : <><p><span className="pill w">Não conectado</span></p><p className="mu">Sem a conexão, sua página não aceita reservas. Você autoriza uma vez e pronto.</p>
+        : <><p><span className="pill w">Não conectado</span></p><p className="mu">Necessário no modo “Mercado Pago” (sem a conexão, esse modo não aceita reservas) e para cobrar o restante por link. Você autoriza uma vez e pronto.</p>
           <a className="btn" href="/api/mp/conectar">Conectar Mercado Pago</a></>}
     </div>
-    <form action={saveProfile}><div className="card"><p className="ct">Sua página</p>
+    <form action={saveProfile}>
+    <div className="card"><p className="ct">Como receber o sinal</p>
+      {[['mercadopago', 'Mercado Pago (automático)', 'O cliente paga Pix ou cartão no Mercado Pago e a reserva se confirma sozinha. Precisa conectar a sua conta.'],
+        ['pix', 'Pix da minha chave', 'O cliente paga pelo Pix da sua chave e toca em “Já paguei”. Você confere no seu banco e confirma. Não precisa de Mercado Pago, mas precisa cadastrar a chave abaixo.'],
+        ['local', 'Sem sinal (pagar no local)', 'A reserva é confirmada na hora e o cliente paga tudo no atendimento. Não precisa de conta nem de chave. Cada cliente pode ter no máximo 2 reservas futuras ao mesmo tempo.']].map(([v, t, d]) =>
+        <label key={v} style={{ display: 'block', color: 'var(--tx)', marginBottom: 12 }}><input type="radio" name="deposit_mode" value={v} defaultChecked={(p.deposit_mode || 'mercadopago') === v} /><b>{t}</b><span className="mu" style={{ display: 'block', marginLeft: 26, fontWeight: 400 }}>{d}</span></label>)}
+      {(p.deposit_mode || 'mercadopago') === 'mercadopago' && !mp && <p role="alert">Modo atual: Mercado Pago, mas a conta ainda não está conectada. Conecte acima para a página aceitar reservas.</p>}
+      <p className="mu" style={{ margin: 0 }}>A porcentagem do sinal (em “Sinal e atraso”) vale para o Mercado Pago e para o Pix. O Mercado Pago é o único modo com confirmação 100% automática.</p></div>
+    <div className="card"><p className="ct">Sua página</p>
       <label>Nome do negócio<input name="business" required maxLength={60} defaultValue={p.business} /></label>
       <label>Endereço da página (/p/…)<input name="slug" required minLength={3} maxLength={40} defaultValue={p.slug} autoCapitalize="none" /></label>
       <label>Telefone<input name="phone" maxLength={20} defaultValue={p.phone} inputMode="tel" /></label>

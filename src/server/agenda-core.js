@@ -4,6 +4,8 @@ import { randomInt } from 'node:crypto';
 
 export const HOLD_MIN = 10;          // padrão: tempo que o horário fica preso aguardando o pagamento (cada profissional ajusta em Ajustes)
 export const REST_LINK_MIN = 120;   // validade do link de pagamento do restante
+export const PIX_WAIT_MIN = 120;    // depois do "Já paguei", quanto tempo o horário espera o profissional conferir o Pix
+export const LOCAL_MAX_OPEN = 2;    // sem sinal: reservas futuras ao mesmo tempo por telefone ou e-mail
 export const LEAD_MIN = 30;          // não aceita horário que começa em menos de 30 min
 export const WINDOW_DAYS = 30;       // até quantos dias à frente o cliente pode marcar
 export const MAX_SERVICES = 6;
@@ -72,13 +74,19 @@ export function makeAgenda({ q, tx }) {
 
   // Cria a reserva presa por prof.hold_minutes (padrão HOLD_MIN) minutos. Dois clientes nunca ficam com o mesmo horário.
   async function reserve(prof, d) {
-    const c = await quote(q, prof.user_id, prof.deposit_pct, d.ids);
-    if (c.deposit < MIN_DEPOSIT_CENTS) throw new BookError('sinal_minimo', 'O sinal mínimo é R$ 1,00. Peça ao profissional para ajustar os preços.');
+    const mode = prof.deposit_mode || 'mercadopago', local = mode === 'local';
+    const c = await quote(q, prof.user_id, local ? 0 : prof.deposit_pct, d.ids);
+    if (!local && c.deposit < MIN_DEPOSIT_CENTS) throw new BookError('sinal_minimo', 'O sinal mínimo é R$ 1,00. Peça ao profissional para ajustar os preços.');
     if (!validDay(d.day) || !Number.isInteger(d.start) || d.start < 0 || d.start > 1439) throw new BookError('horario', 'Escolha o dia e o horário.');
     const end = d.start + c.dur + c.buffer, code = newCode();
     return tx(async (run) => {
       await lock(run, prof.user_id, d.day);
       await run("update appointments set status='expirado' where user_id=$1 and status='aguardando' and hold_expires_at <= now()", [prof.user_id]);
+      if (local) {
+        const [o] = await run(`select count(*)::int as n from appointments a join clients c on c.id=a.client_id where a.user_id=$1 and a.status in ('agendado','andamento') and a.starts_at > (now() at time zone $4)
+          and ((c.phone <> '' and c.phone=$2) or (c.email <> '' and lower(c.email)=lower($3)))`, [prof.user_id, d.client.phone, d.client.email, prof.tz]);
+        if (o.n >= LOCAL_MAX_OPEN) throw new BookError('limite_local', `Você já tem ${LOCAL_MAX_OPEN} reservas marcadas com este profissional. Depois de um atendimento, é possível marcar outra.`);
+      }
       const [g] = await run(`select count(*)::int as n, count(*) filter (where lower(c.email)=lower($2))::int as same
         from appointments a join clients c on c.id=a.client_id where a.user_id=$1 and a.status='aguardando' and a.hold_expires_at > now()`, [prof.user_id, d.client.email]);
       if (g.same >= 3 || g.n >= 40) throw new BookError('muitas_pendentes', 'Há reservas aguardando pagamento. Conclua uma delas ou espere alguns minutos.');
@@ -87,9 +95,9 @@ export function makeAgenda({ q, tx }) {
       let [cl] = await run(`select id from clients where user_id=$1 and ((phone <> '' and phone=$2) or (email <> '' and lower(email)=lower($3))) order by id limit 1`, [prof.user_id, d.client.phone, d.client.email]);
       if (cl) await run('update clients set name=$2, phone=$3, email=$4 where id=$1', [cl.id, d.client.name, d.client.phone, d.client.email]);
       else [cl] = await run('insert into clients (user_id,name,phone,email) values ($1,$2,$3,$4) returning id', [prof.user_id, d.client.name, d.client.phone, d.client.email]);
-      const [a] = await run(`insert into appointments (user_id, client_id, starts_at, ends_at, amount, status, code, deposit_pct, deposit_amount, hold_expires_at)
-        values ($1, $2, $3::date + make_interval(mins => $4::int), $3::date + make_interval(mins => $5::int), $6, 'aguardando', $7, $8, $9, now() + make_interval(mins => $10::int)) returning id`,
-      [prof.user_id, cl.id, d.day, d.start, end, c.total / 100, code, prof.deposit_pct, c.deposit / 100, prof.hold_minutes || HOLD_MIN]);
+      const [a] = await run(`insert into appointments (user_id, client_id, starts_at, ends_at, amount, status, code, deposit_pct, deposit_amount, hold_expires_at, pay_mode)
+        values ($1, $2, $3::date + make_interval(mins => $4::int), $3::date + make_interval(mins => $5::int), $6, $11, $7, $8, $9, case when $11 = 'agendado' then null else now() + make_interval(mins => $10::int) end, $12) returning id`,
+      [prof.user_id, cl.id, d.day, d.start, end, c.total / 100, code, local ? 0 : prof.deposit_pct, c.deposit / 100, prof.hold_minutes || HOLD_MIN, local ? 'agendado' : 'aguardando', mode]);
       for (const it of c.items) await run('insert into appointment_items (user_id, appointment_id, description, amount) values ($1,$2,$3,$4)', [prof.user_id, a.id, it.name, it.cents / 100]);
       return { id: Number(a.id), code, depositCents: c.deposit, totalCents: c.total, items: c.items };
     });
@@ -134,6 +142,40 @@ export function makeAgenda({ q, tx }) {
       if (!force && await overlaps(run, prof.user_id, t.s, t.e, id)) throw new BookError('horario_ocupado', 'Já existe um atendimento neste horário.');
       await run('update appointments set starts_at=$3::timestamp, ends_at=$4::timestamp where user_id=$1 and id=$2', [prof.user_id, id, t.s, t.e]);
       return { ok: true };
+    });
+  }
+
+  // ---------- sinal por Pix da chave do profissional (sem Mercado Pago): o cliente avisa que pagou e o profissional confirma
+  // O cliente toca em "Já paguei": o horário passa a esperar até PIX_WAIT_MIN minutos pela conferência do profissional.
+  async function clientInformPix(prof, code) {
+    return tx(async (run) => {
+      const [pre] = await run("select to_char(starts_at,'YYYY-MM-DD') as d from appointments where user_id=$1 and code=$2", [prof.user_id, code]);
+      if (!pre) throw new BookError('status', 'Reserva não encontrada.');
+      await lock(run, prof.user_id, pre.d);
+      const [a] = await run('select id, status, pay_mode, pix_informed_at is not null as informed, (hold_expires_at > now()) as holding from appointments where user_id=$1 and code=$2 for update', [prof.user_id, code]);
+      if (a.pay_mode !== 'pix' || a.status !== 'aguardando') throw new BookError('status', 'Esta reserva não está aguardando pagamento por Pix.');
+      if (!a.holding) throw new BookError('expirou', 'O tempo para pagar acabou e o horário foi liberado. Escolha um novo horário.');
+      if (a.informed) return { id: Number(a.id), already: true };
+      await run("update appointments set pix_informed_at=now(), hold_expires_at = now() + make_interval(mins => $2::int) where id=$1", [a.id, PIX_WAIT_MIN]);
+      return { id: Number(a.id), already: false };
+    });
+  }
+  // O profissional confere o Pix no banco dele e confirma. Se o horário já foi liberado para outra pessoa, o valor fica registrado como conflito.
+  async function confirmPix(userId, id) {
+    return tx(async (run) => {
+      const [pre] = await run("select to_char(starts_at,'YYYY-MM-DD') as d from appointments where user_id=$1 and id=$2 and pay_mode='pix' and status in ('aguardando','expirado')", [userId, id]);
+      if (!pre) return { ok: false, reason: 'status' };
+      await lock(run, userId, pre.d);
+      const [a] = await run("select id, status, starts_at, ends_at, deposit_amount, (hold_expires_at is null or hold_expires_at <= now()) as expired from appointments where user_id=$1 and id=$2 and pay_mode='pix' and status in ('aguardando','expirado') for update", [userId, id]);
+      if (!a) return { ok: false, reason: 'status' };
+      const [paid] = await run("select 1 as x from payments where appointment_id=$1 and kind='sinal' and status='aprovado'", [a.id]);
+      if (paid) return { ok: false, reason: 'duplicate' };
+      let free = a.status === 'aguardando' && !a.expired;
+      if (!free) free = (await run(`select count(*)::int as n from appointments where user_id=$1 and id<>$2 and starts_at < $4::timestamp and $3::timestamp < ends_at and ${BUSY}`, [userId, a.id, a.starts_at, a.ends_at]))[0].n === 0;
+      await run("insert into payments (user_id, appointment_id, kind, amount, method, status) values ($1,$2,'sinal',$3,'pix','aprovado')", [userId, a.id, a.deposit_amount]);
+      if (!free) { await run("update appointments set status='conflito' where id=$1", [a.id]); return { ok: true, confirmed: false, conflict: true, id: Number(a.id) }; }
+      await run("update appointments set status='agendado', hold_expires_at=null where id=$1", [a.id]);
+      return { ok: true, confirmed: true, id: Number(a.id) };
     });
   }
 
@@ -232,5 +274,5 @@ export function makeAgenda({ q, tx }) {
     });
   }
 
-  return { quote: (userId, pct, ids) => quote(q, userId, pct, ids), slots, reserve, abandon, confirm, confirmRest, addManual, move, clientCancel, clientSlots, clientReschedule, slotsFor };
+  return { quote: (userId, pct, ids) => quote(q, userId, pct, ids), slots, reserve, abandon, confirm, confirmRest, addManual, move, clientCancel, clientSlots, clientReschedule, slotsFor, clientInformPix, confirmPix };
 }

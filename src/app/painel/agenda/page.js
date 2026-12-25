@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
 const MSG = {
   cancelado: 'Atendimento cancelado.', faltou: 'Marcado como falta. O sinal fica com você.', recebido: 'Restante registrado e atendimento fechado.',
   devolvido: 'Sinal marcado como devolvido.', verificado: 'Pagamento encontrado e reserva confirmada.', 'sem-pagamento': 'Ainda não encontramos o pagamento desta reserva.',
-  'erro-mp': 'Não foi possível consultar o Mercado Pago agora.', arquivado: 'Atendimento oculto da agenda. Ele continua no Resultado.', limpo: 'Tela limpa: os atendimentos foram ocultados e continuam no Resultado.', mostrado: 'Atendimento de volta na agenda.', excluido: 'Atendimento excluído.',
+  'erro-mp': 'Não foi possível consultar o Mercado Pago agora.', 'sinal-confirmado': 'Sinal confirmado. A reserva está firme e o cliente foi avisado por e-mail.', 'conflito-pix': 'O horário já tinha sido ocupado por outra pessoa. O valor ficou registrado: devolva ao cliente e marque “Sinal devolvido”.', 'sem-pix': 'Esta reserva não está mais aguardando o Pix.',
+  arquivado: 'Atendimento oculto da agenda. Ele continua no Resultado.', limpo: 'Tela limpa: os atendimentos foram ocultados e continuam no Resultado.', mostrado: 'Atendimento de volta na agenda.', excluido: 'Atendimento excluído.',
 };
 const FILTERS = [['hoje', 'Hoje'], ['proximos', 'Próximos'], ['atendidos', 'Atendidos'], ['nao', 'Não atendidos'], ['areceber', 'A receber'], ['atencao', 'Atenção'], ['ocultos', 'Ocultos']];
 const LIVE = ['agendado', 'andamento', 'atendido', 'aguardando'];

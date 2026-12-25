@@ -7,7 +7,7 @@ import { REST_LINK_MIN } from '@/server/agenda-core';
 import Qr from '@/components/Qr';
 import CopyButton from '@/components/CopyButton';
 import { brl, dmy, weekday, DOW, waLink, methodLabel } from '@/lib/format';
-import { cancelAppointment, markNoShow, receiveRest } from '@/server/painel';
+import { cancelAppointment, markNoShow, receiveRest, confirmDeposit } from '@/server/painel';
 import { moveAppointment, addItem, removeItem, arrive, leave, finishService, archiveAppointment, unarchiveAppointment, deleteAppointment } from '@/server/gestao';
 import { createRestCharge, verifyRest } from '@/server/restante';
 import { renderMsg, templateOf, MSG_LABEL } from '@/lib/mensagens';
@@ -64,6 +64,9 @@ export default async function Page({ params, searchParams }) {
         <button className="sec">Adicionar item</button></form>}
     </div>
 
+    {a.status === 'aguardando' && a.pay_mode === 'pix' && <div className="card w"><p className="ct">Sinal por Pix: {brl(a.deposit_amount)}</p>
+      <p>{a.pix_informed_at ? 'O cliente avisou que pagou. Confira no seu banco se o Pix de ' + brl(a.deposit_amount) + ' chegou e confirme.' : 'O cliente ainda não avisou que pagou. Se você já recebeu o Pix, pode confirmar mesmo assim.'}</p>
+      <form action={confirmDeposit}><Hidden id={a.id} /><button>Confirmar sinal recebido</button></form></div>}
     {payable && restCents >= 1 && <div className="card"><p className="ct">Cobrar o restante: {brl(rest)}</p>
       <details><summary><span>Pix da minha chave (QR Code)</span></summary>
         {code ? <><p className="mu">O cliente lê o QR Code ou usa o “copia e cola”, em qualquer banco. Este Pix não passa pelo Mercado Pago: confira no seu banco e toque em “Recebi”.</p>
